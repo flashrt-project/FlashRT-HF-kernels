@@ -65,3 +65,25 @@ python scripts/torch_compile_smoke.py --version 1
 ```
 
 See `docs/release-runbook.md` for the full build-window procedure.
+
+### Pipeline ELF verification
+
+Run this additional check on the unmodified Linux x86-64 binary files before
+upload and again on the files downloaded from each supported Hub client.
+Use the kernel-builder checkout that contains the package's pinned commit.
+
+```bash
+python3 scripts/check_pipeline_abi.py --package "$package" \
+  --builder "$builder_checkout" --revision "$builder_commit" \
+  "$core_extension" "$attention_extension"
+```
+
+The check reads the dynamic import table of each ELF, including stripped
+libraries. It compares imports against the builder's manylinux_2_28 x86-64
+symbol versions and Python 3.9 stable ABI tables. Exit 1 indicates violations.
+Exit 2 indicates incomplete verification. Both block release. Retain the
+JSON results with the artifact hashes. Use Python 3.11+ and GNU readelf.
+
+This complements the pinned builder's check-abi and native_artifact_preflight.py.
+It does not certify build provenance, module layout, GPU coverage or runtime
+correctness. Use the package gates for those checks.
