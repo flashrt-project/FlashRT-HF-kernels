@@ -20,7 +20,8 @@ def host(monkeypatch):
     pkg = ModuleType("flash_rt")
     pkg.__path__ = []
     monkeypatch.setitem(sys.modules, "flash_rt", pkg)
-    monkeypatch.setattr(runtime, "_installed", None)
+    # The builder compatibility module copies globals from the real module.
+    monkeypatch.setitem(runtime.install.__globals__, "_installed", None)
     names = ("flash_rt.flash_rt_kernels", "flash_rt.flash_rt_fa2")
     for name in names:
         monkeypatch.delitem(sys.modules, name, raising=False)
@@ -51,7 +52,7 @@ def test_reject_mixed_pair(host, existing):
     setattr(host, existing, object())
     with pytest.raises(ImportError):
         runtime.install()
-    assert runtime._installed is None
+    assert runtime.install.__globals__["_installed"] is None
 
 
 @pytest.mark.parametrize("shape", [(16,), (10, 1024), (50, 1024), (256, 1536), (512, 2048)])
