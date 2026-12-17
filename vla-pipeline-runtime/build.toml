@@ -1,0 +1,814 @@
+[general]
+name = "vla-pipeline-runtime"
+license = "Apache-2.0"
+version = 1
+backends = ["cuda"]
+
+[general.cuda]
+minver = "13.0"
+maxver = "13.0"
+
+[general.hub]
+repo-id = "flashrt/vla-pipeline-runtime"
+
+[torch]
+include = ["torch-ext", "csrc", "csrc/gemm", "csrc/gemm/fp4", "csrc/kernels", "csrc/attention", "csrc/conv", "csrc/conv/motus", "csrc/quantize"]
+src = [
+  "torch-ext/torch_binding.cpp",
+  "torch-ext/pipeline_abi.h",
+  "torch-ext/bindings.cpp",
+  "torch-ext/fa2_bindings.cpp",
+  "csrc/attention/fa2_wrapper.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/algorithm/axpby.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/algorithm/clear.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/algorithm/cooperative_copy.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/algorithm/cooperative_gemm.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/algorithm/copy.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/algorithm/fill.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/algorithm/functional.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/algorithm/gemm.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/algorithm/prefer.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/algorithm/prefetch.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/algorithm/tensor_algorithms.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/algorithm/tuple_algorithms.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/arch/config.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/arch/copy.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/arch/copy_sm50.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/arch/copy_sm75.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/arch/copy_sm80.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/arch/copy_sm90.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/arch/copy_sm90_desc.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/arch/copy_sm90_tma.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/arch/mma.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/arch/mma_sm61.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/arch/mma_sm70.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/arch/mma_sm75.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/arch/mma_sm80.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/arch/mma_sm90.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/arch/mma_sm90_desc.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/arch/mma_sm90_gmma.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/arch/mma_sm90_gmma_sparse.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/arch/util.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/atom/copy_atom.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/atom/copy_traits.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/atom/copy_traits_sm50.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/atom/copy_traits_sm75.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/atom/copy_traits_sm80.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/atom/copy_traits_sm90.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/atom/copy_traits_sm90_tma.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/atom/copy_traits_sm90_tma_swizzle.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/atom/mma_atom.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/atom/mma_traits.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/atom/mma_traits_sm61.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/atom/mma_traits_sm70.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/atom/mma_traits_sm75.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/atom/mma_traits_sm80.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/atom/mma_traits_sm90.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/atom/mma_traits_sm90_gmma.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/config.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/container/alignment.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/container/array.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/container/array_aligned.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/container/array_subbyte.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/container/bit_field.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/container/cuda_types.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/container/tuple.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/container/type_list.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/int_tuple.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/layout.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/layout_composed.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/numeric/arithmetic_tuple.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/numeric/complex.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/numeric/int.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/numeric/integer_sequence.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/numeric/integral_constant.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/numeric/integral_ratio.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/numeric/math.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/numeric/numeric_types.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/numeric/real.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/pointer.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/pointer_base.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/pointer_flagged.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/pointer_sparse.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/pointer_swizzle.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/stride.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/swizzle.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/swizzle_layout.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/tensor.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/tensor_impl.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/tensor_predicate.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/tensor_zip.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/underscore.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/util/debug.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/util/print.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cute/util/type_traits.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/arch/config.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/arch/synclog.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/array.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/array_subbyte.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/bfloat16.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/complex.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/coord.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/cuda_host_adapter.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/cutlass.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/detail/helper_macros.hpp",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/fast_math.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/float8.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/functional.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/half.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/integer_subbyte.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/layout/layout.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/layout/matrix.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/layout/pitch_linear.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/layout/tensor.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/layout/tensor_op_multiplicand_sm70.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/layout/tensor_op_multiplicand_sm75.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/layout/vector.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/matrix_coord.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/numeric_conversion.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/numeric_size.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/numeric_types.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/pitch_linear_coord.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/platform/platform.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/real.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/tensor_coord.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/tfloat32.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/trace.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/transform/thread/unary_op.h",
+  "csrc/attention/flash_attn_2_src/cutlass/include/cutlass/uint128.h",
+  "csrc/attention/flash_attn_2_src/flash_attn/block_info.h",
+  "csrc/attention/flash_attn_2_src/flash_attn/dropout.h",
+  "csrc/attention/flash_attn_2_src/flash_attn/flash.h",
+  "csrc/attention/flash_attn_2_src/flash_attn/flash_fwd_kernel.h",
+  "csrc/attention/flash_attn_2_src/flash_attn/flash_fwd_launch_template.h",
+  "csrc/attention/flash_attn_2_src/flash_attn/hardware_info.h",
+  "csrc/attention/flash_attn_2_src/flash_attn/kernel_traits.h",
+  "csrc/attention/flash_attn_2_src/flash_attn/mask.h",
+  "csrc/attention/flash_attn_2_src/flash_attn/namespace_config.h",
+  "csrc/attention/flash_attn_2_src/flash_attn/philox.cuh",
+  "csrc/attention/flash_attn_2_src/flash_attn/philox_unpack.cuh",
+  "csrc/attention/flash_attn_2_src/flash_attn/rotary.h",
+  "csrc/attention/flash_attn_2_src/flash_attn/softmax.h",
+  "csrc/attention/flash_attn_2_src/flash_attn/static_switch.h",
+  "csrc/attention/flash_attn_2_src/flash_attn/utils.h",
+  "csrc/attention/flashinfer_xqa_src/barriers.cuh",
+  "csrc/attention/flashinfer_xqa_src/cuda_hint.cuh",
+  "csrc/attention/flashinfer_xqa_src/defines.h",
+  "csrc/attention/flashinfer_xqa_src/hostUtils.h",
+  "csrc/attention/flashinfer_xqa_src/ldgsts.cuh",
+  "csrc/attention/flashinfer_xqa_src/mha.h",
+  "csrc/attention/flashinfer_xqa_src/mhaUtils.cuh",
+  "csrc/attention/flashinfer_xqa_src/mha_components.cuh",
+  "csrc/attention/flashinfer_xqa_src/mha_stdheaders.cuh",
+  "csrc/attention/flashinfer_xqa_src/mma.cuh",
+  "csrc/attention/flashinfer_xqa_src/platform.h",
+  "csrc/attention/flashinfer_xqa_src/specDec.h",
+  "csrc/attention/flashinfer_xqa_src/utils.cuh",
+  "csrc/attention/flashinfer_xqa_src/utils.h",
+  "csrc/attention/fmha_dispatch.h",
+  "csrc/attention/fmha_fp8_causal_gqa_sm120.cuh",
+  "csrc/attention/sage2/cp_async.cuh",
+  "csrc/attention/sage2/math.cuh",
+  "csrc/attention/sage2/mma.cuh",
+  "csrc/attention/sage2/numeric_conversion.cuh",
+  "csrc/attention/sage2/permuted_smem.cuh",
+  "csrc/attention/sage2/qattn/attn_utils.cuh",
+  "csrc/attention/sage2/qattn/qk_f8_sv_f16_core.cuh",
+  "csrc/attention/sage2/qattn/qk_int_sv_f16_core.cuh",
+  "csrc/attention/sage2/qattn/qk_int_sv_f8_core.cuh",
+  "csrc/attention/sage2/sage2_attn_f8_raw.cuh",
+  "csrc/attention/sage2/sage2_attn_raw.cuh",
+  "csrc/context.h",
+  "csrc/gemm/bf16_gemv_m1_sm120.cuh",
+  "csrc/gemm/cutlass_sm120_block128_fp8_gemm.cuh",
+  "csrc/gemm/cutlass_sm120_block128_fp8_gemm_bias_sm120.cuh",
+  "csrc/gemm/fp4/cutlass_nvfp4_dual_gemm_silu_fp4out_sm120.cuh",
+  "csrc/gemm/fp4/cutlass_nvfp4_gemm_bias_gelu_bf16out_sm120.cuh",
+  "csrc/gemm/fp4/cutlass_nvfp4_gemm_bias_gelu_fp4out_k128_sm120.cuh",
+  "csrc/gemm/fp4/cutlass_nvfp4_gemm_bias_gelu_fp4out_sm120.cuh",
+  "csrc/gemm/fp4/cutlass_nvfp4_gemm_bias_gelu_fp8out_k128_sm120.cuh",
+  "csrc/gemm/fp4/cutlass_nvfp4_gemm_bias_res_k128_sm120.cuh",
+  "csrc/gemm/fp4/cutlass_nvfp4_gemm_bias_res_sm120.cuh",
+  "csrc/gemm/fp4/cutlass_nvfp4_gemm_dn_streamk_bias_sm120.cuh",
+  "csrc/gemm/fp4/cutlass_nvfp4_gemm_glu_fp4out_sm120.cuh",
+  "csrc/gemm/fp4/cutlass_nvfp4_w4a16_gemm_sm120.cuh",
+  "csrc/gemm/fp4/nvfp4_skinny_attention_batched_sm120.cuh",
+  "csrc/gemm/fp4/nvfp4_skinny_attention_sm120.cuh",
+  "csrc/gemm/fp4/nvfp4_skinny_common.cuh",
+  "csrc/gemm/fp4/nvfp4_skinny_consumers_sm120.cuh",
+  "csrc/gemm/fp4/nvfp4_skinny_gemm_sm120.cuh",
+  "csrc/gemm/fp4/sm120_gelu_mul_blockscale_visitor.hpp",
+  "csrc/gemm/fp4/sm120_silu_mul_blockscale_visitor.hpp",
+  "csrc/gemm/fp8_block128_gemm.cuh",
+  "csrc/gemm/fp8_gemv_m1_sm120.cuh",
+  "csrc/gemm/fp8_smallM_handtuned_ldmatrix_sm120.cuh",
+  "csrc/gemm/fp8_smallM_handtuned_sm120.cuh",
+  "csrc/gemm/fp8_smallM_handtuned_splitk_sm120.cuh",
+  "csrc/gemm/fp8_smallM_splitk_block128_sm120.cuh",
+  "csrc/gemm/gemm_runner.h",
+  "csrc/gemm/gemm_types.h",
+  "csrc/kernels/act_bf16.cuh",
+  "csrc/kernels/activation.cuh",
+  "csrc/kernels/ada_norm_periodic_style.cuh",
+  "csrc/kernels/attention_cublas.cuh",
+  "csrc/kernels/attention_seqused_fused.cuh",
+  "csrc/kernels/bf16_matmul_bf16.cuh",
+  "csrc/kernels/bf16_matmul_cublaslt_ref.cuh",
+  "csrc/kernels/bf16_matvec_qwen36.cuh",
+  "csrc/kernels/common.cuh",
+  "csrc/kernels/decoder_fused.cuh",
+  "csrc/kernels/delayed_codebook_kernels.cuh",
+  "csrc/kernels/elementwise.cuh",
+  "csrc/kernels/embedding_lookup_bf16.cuh",
+  "csrc/kernels/fp4_swiglu_compact_sm120.cuh",
+  "csrc/kernels/fp4_w4a4_matvec_sm120.cuh",
+  "csrc/kernels/fp4_w4a4_mma_cksplit_sm120.cuh",
+  "csrc/kernels/fp4_w4a4_mma_sm120.cuh",
+  "csrc/kernels/fp4_w4a4_mma_warpsplit_mrows_sm120.cuh",
+  "csrc/kernels/fp4_w4a4_mma_warpsplit_sm120.cuh",
+  "csrc/kernels/fp8_numeric_conversion.cuh",
+  "csrc/kernels/fp8_prefill_fp16.cuh",
+  "csrc/kernels/fused_qkv_attention.cuh",
+  "csrc/kernels/fusion.cuh",
+  "csrc/kernels/gelu_mul.cuh",
+  "csrc/kernels/kernel_policy.h",
+  "csrc/kernels/kernels.h",
+  "csrc/kernels/linear_f32.cuh",
+  "csrc/kernels/megakernel/action_ffn_megakernel_v6t_sm120.cuh",
+  "csrc/kernels/megakernel/tinyfp8_kernels_sm120.cuh",
+  "csrc/kernels/megakernel/und_ffn_megakernel_v5split_stage3_sm120.cuh",
+  "csrc/kernels/megakernel/und_ffn_megakernel_v5t_sm120.cuh",
+  "csrc/kernels/norm.cuh",
+  "csrc/kernels/nvfp4_convert.cuh",
+  "csrc/kernels/nvfp4_prefill_sm120.cuh",
+  "csrc/kernels/patch_embed.cuh",
+  "csrc/kernels/pdl_launch.cuh",
+  "csrc/kernels/pdl_shared.cuh",
+  "csrc/kernels/pdl_switch.cuh",
+  "csrc/kernels/pi05/pi05_decoder_fused_bf16.cuh",
+  "csrc/kernels/pi05/pi05_decoder_skinny_fp4_sm120.cuh",
+  "csrc/kernels/pi05/pi05_decoder_skinny_fp8_sm120.cuh",
+  "csrc/kernels/pi05/pi05_decoder_skinny_wide_sm120.cuh",
+  "csrc/kernels/pi05/pi05_geglu_nvfp4_quant.cuh",
+  "csrc/kernels/pi05/pi05_iso_batch.cuh",
+  "csrc/kernels/pi05/pi05_rope_bf16.cuh",
+  "csrc/kernels/quantize.cuh",
+  "csrc/kernels/qwen36_flashinfer_xqa.cuh",
+  "csrc/kernels/qwen3_qkv_post_proc.cuh",
+  "csrc/kernels/resize_norm.cuh",
+  "csrc/kernels/rms_norm_hf_bf16.cuh",
+  "csrc/kernels/rope.cuh",
+  "csrc/kernels/rope_vec.cuh",
+  "csrc/kernels/shared_arith/attention.cuh",
+  "csrc/kernels/shared_arith/linear.cuh",
+  "csrc/kernels/shared_arith/ops.cuh",
+  "csrc/kernels/shared_arith/shared_arith.cuh",
+  "csrc/kernels/shared_arith/vision_attention.cuh",
+  "csrc/kernels/silu_mul_qwen36.cuh",
+  "csrc/kernels/silu_mul_to_nvfp4_swizzled.cuh",
+  "csrc/kernels/softmax.cuh",
+  "csrc/kernels/vla_preprocess.cuh",
+  "csrc/kernels/xvla_fp4_gemm_sm120.cuh",
+  "csrc/kernels/xvla_fp8_quant_pdl.cuh",
+  "csrc/kernels/xvla_quantize_pdl.cuh",
+  "csrc/kernels/xvla_rtx.cuh",
+  "csrc/kernels/xvla_vision_sm120.cuh",
+  "csrc/quantize/ada_layer_norm_fp8.cuh",
+  "csrc/quantize/bf16_weight_to_nvfp4_swizzled.cuh",
+  "csrc/quantize/bias_gelu_quantize_fp8.cuh",
+  "csrc/quantize/fp8_block128_dequant.cuh",
+  "csrc/quantize/fp8_block128_to_nvfp4_swizzled.cuh",
+  "csrc/quantize/fp8_per_token_block_quant.cuh",
+  "csrc/quantize/gelu_mul_quant_nvfp4_swizzled.cuh",
+  "csrc/quantize/nvfp4_sf_reshape_sm120.cuh",
+  "csrc/quantize/qkv_split_norm_rope_bf16.cuh",
+  "csrc/quantize/rope_apply_bf16.cuh",
+]
+
+[kernel.cutlass_nvfp4_w4a16_sm120]
+backend = "cuda"
+depends = ["torch", "cutlass_4_4"]
+include = ["csrc/gemm", "csrc/gemm/fp4"]
+cuda-minver = "13.0"
+cuda-capabilities = ["12.0a"]
+cuda-flags = [
+  "-std=c++17",
+  "-DCUTLASS_ENABLE_GDC_FOR_SM100=1",
+  "-O3",
+  "--expt-relaxed-constexpr",
+  "-O3",
+  "--use_fast_math",
+]
+src = [
+  "csrc/gemm/fp4/cutlass_nvfp4_w4a16_gemm_sm120.cu",
+]
+
+[kernel.cutlass_sm120_block]
+backend = "cuda"
+depends = ["torch", "cutlass_4_4"]
+include = ["csrc/gemm"]
+cuda-minver = "13.0"
+cuda-capabilities = ["12.0a"]
+cuda-flags = [
+  "-std=c++17",
+  "-O3",
+  "--expt-relaxed-constexpr",
+  "-O3",
+  "--use_fast_math",
+]
+src = [
+  "csrc/gemm/cutlass_sm120_block128_fp8_gemm.cu",
+  "csrc/gemm/cutlass_sm120_block128_fp8_gemm_bias_sm120.cu",
+]
+
+[kernel.decode_gemv_m1]
+backend = "cuda"
+depends = ["torch"]
+include = ["csrc/gemm", "csrc/kernels"]
+cuda-minver = "13.0"
+cuda-capabilities = ["12.0a"]
+cuda-flags = [
+  "-std=c++17",
+  "-O3",
+  "--expt-relaxed-constexpr",
+  "-O3",
+  "--use_fast_math",
+]
+src = [
+  "csrc/gemm/bf16_gemv_m1_sm120.cu",
+  "csrc/gemm/fp8_gemv_m1_sm120.cu",
+]
+
+[kernel.fa2_vendor]
+backend = "cuda"
+depends = ["torch"]
+include = ["csrc", "csrc/attention/flash_attn_2_src", "csrc/attention/flash_attn_2_src/flash_attn", "csrc/attention/flash_attn_2_src/cutlass/include"]
+cuda-minver = "13.0"
+cuda-capabilities = ["8.0", "12.0", "12.1"]
+cuda-flags = [
+  "-std=c++17",
+  "-DFA2_HAS_BF16=1",
+  "-DFA2_HAS_FP16=1",
+  "-DFA2_HAS_HDIM_128=1",
+  "-DFA2_HAS_HDIM_256=1",
+  "-DFA2_HAS_HDIM_64=1",
+  "-DFA2_HAS_HDIM_96=1",
+  "-DFA2_HAS_SMALLQ_BF16=1",
+  "-O3",
+  "--expt-relaxed-constexpr",
+  "--expt-extended-lambda",
+  "-O3",
+  "--use_fast_math",
+  "-U__CUDA_NO_HALF_OPERATORS__",
+  "-U__CUDA_NO_HALF_CONVERSIONS__",
+  "-U__CUDA_NO_HALF2_OPERATORS__",
+  "-U__CUDA_NO_BFLOAT16_CONVERSIONS__",
+  "-DFLASH_NAMESPACE=fa2_vendor",
+  "-Xcompiler=-Wno-deprecated-declarations",
+  "-gencode=arch=compute_120,code=compute_120",
+  "-gencode=arch=compute_121,code=compute_121",
+]
+src = [
+  "csrc/attention/fa2_causal_inst/flash_fwd_hdim128_bf16_sm80_causal.cu",
+  "csrc/attention/fa2_causal_inst/flash_fwd_hdim256_bf16_sm80_causal.cu",
+  "csrc/attention/fa2_causal_inst/flash_fwd_split_hdim128_bf16_sm80_causal.cu",
+  "csrc/attention/fa2_causal_inst/flash_fwd_split_hdim256_bf16_sm80_causal.cu",
+  "csrc/attention/fa2_tile_inst/flash_fwd_smallq_bf16_sm80.cu",
+  "csrc/attention/fa2_wrapper.cu",
+  "csrc/attention/fa2_wrapper_causal.cu",
+  "csrc/attention/flash_attn_2_src/flash_attn/flash_fwd_hdim128_bf16_sm80.cu",
+  "csrc/attention/flash_attn_2_src/flash_attn/flash_fwd_hdim128_fp16_sm80.cu",
+  "csrc/attention/flash_attn_2_src/flash_attn/flash_fwd_hdim256_bf16_sm80.cu",
+  "csrc/attention/flash_attn_2_src/flash_attn/flash_fwd_hdim256_fp16_sm80.cu",
+  "csrc/attention/flash_attn_2_src/flash_attn/flash_fwd_hdim64_bf16_sm80.cu",
+  "csrc/attention/flash_attn_2_src/flash_attn/flash_fwd_hdim64_fp16_sm80.cu",
+  "csrc/attention/flash_attn_2_src/flash_attn/flash_fwd_hdim96_bf16_sm80.cu",
+  "csrc/attention/flash_attn_2_src/flash_attn/flash_fwd_hdim96_fp16_sm80.cu",
+  "csrc/attention/flash_attn_2_src/flash_attn/flash_fwd_split_hdim128_bf16_sm80.cu",
+  "csrc/attention/flash_attn_2_src/flash_attn/flash_fwd_split_hdim128_fp16_sm80.cu",
+  "csrc/attention/flash_attn_2_src/flash_attn/flash_fwd_split_hdim256_bf16_sm80.cu",
+  "csrc/attention/flash_attn_2_src/flash_attn/flash_fwd_split_hdim256_fp16_sm80.cu",
+  "csrc/attention/flash_attn_2_src/flash_attn/flash_fwd_split_hdim96_bf16_sm80.cu",
+  "csrc/attention/flash_attn_2_src/flash_attn/flash_fwd_split_hdim96_fp16_sm80.cu",
+]
+
+[kernel.flash_rt_kernels]
+backend = "cuda"
+depends = ["torch", "cutlass_4_4"]
+include = ["csrc", "csrc/gemm", "csrc/gemm/fp4", "csrc/kernels", "csrc/attention", "csrc/conv", "csrc/conv/motus", "csrc/quantize"]
+cuda-minver = "13.0"
+cuda-capabilities = ["12.0a"]
+cuda-flags = [
+  "-std=c++17",
+  "-DENABLE_ACTION_FFN_MEGAKERNEL_V6T=1",
+  "-DENABLE_CUTLASS_SM120_BLOCK_FP8=1",
+  "-DENABLE_CUTLASS_SM120_NVFP4_W4A16=1",
+  "-DENABLE_DECODE_GEMV_M1=1",
+  "-DENABLE_FP8_CONV2D_3X3_V1=1",
+  "-DENABLE_FP8_CONV3D_V17=1",
+  "-DENABLE_FP8_CONV3D_V18=1",
+  "-DENABLE_MOTUS=1",
+  "-DENABLE_MOTUS_SAGE2_RAW=1",
+  "-DENABLE_NVFP4=1",
+  "-DENABLE_PI05_NVFP4=1",
+  "-DENABLE_QWEN36_FLASHINFER_XQA=1",
+  "-DENABLE_QWEN3_FP8_PREFILL_ATTN=1",
+  "-DENABLE_SAGE2_F8_RAW=1",
+  "-DENABLE_TINYFP8_KERNELS=1",
+  "-DENABLE_UND_FFN_MEGAKERNEL_V5T=1",
+  "-DFLASHRT_HAVE_AUDIO_CODEBOOK=1",
+  "-DFLASHRT_HAVE_NVFP4_SWIZZLE=1",
+  "-DFLASHRT_NVFP4_SKINNY_SM120=1",
+  "-DFLASHRT_PERIODIC_STYLE_NORMS=1",
+  "-DFLASHRT_PI05_DECODER_FP4_SM120=1",
+  "-DFLASHRT_PI05_DECODER_FUSED_BF16=1",
+  "-DFLASHRT_PI05_DECODER_SKINNY_SM120=1",
+  "-DFLASHRT_PI05_DECODER_SKINNY_WIDE_SM120=1",
+  "-DFLASHRT_SHARED_ARITH=1",
+  "-O3",
+  "--expt-relaxed-constexpr",
+  "-O3",
+  "--ftz=true",
+  "--prec-div=false",
+  "--prec-sqrt=false",
+]
+src = [
+  "csrc/attention/fmha_dispatch.cu",
+  "csrc/gemm/fp8_block128_gemm.cu",
+  "csrc/gemm/gemm_runner.cu",
+  "csrc/kernels/act_bf16.cu",
+  "csrc/kernels/activation.cu",
+  "csrc/kernels/ada_norm_periodic_style.cu",
+  "csrc/kernels/attention_cublas.cu",
+  "csrc/kernels/attention_dit_bf16.cu",
+  "csrc/kernels/attention_mha.cu",
+  "csrc/kernels/attention_mha_causal.cu",
+  "csrc/kernels/bf16_matmul_bf16.cu",
+  "csrc/kernels/bf16_matmul_cublaslt_ref.cu",
+  "csrc/kernels/bf16_matvec_qwen36.cu",
+  "csrc/kernels/decoder_fused.cu",
+  "csrc/kernels/delayed_codebook_kernels.cu",
+  "csrc/kernels/dit_bf16.cu",
+  "csrc/kernels/elementwise.cu",
+  "csrc/kernels/embedding_lookup_bf16.cu",
+  "csrc/kernels/fp4_swiglu_compact_sm120.cu",
+  "csrc/kernels/fp4_w4a4_matvec_sm120.cu",
+  "csrc/kernels/fp4_w4a4_mma_cksplit_sm120.cu",
+  "csrc/kernels/fp4_w4a4_mma_sm120.cu",
+  "csrc/kernels/fp4_w4a4_mma_warpsplit_mrows_sm120.cu",
+  "csrc/kernels/fp4_w4a4_mma_warpsplit_sm120.cu",
+  "csrc/kernels/fusion.cu",
+  "csrc/kernels/gelu_mul.cu",
+  "csrc/kernels/linear_f32.cu",
+  "csrc/kernels/norm.cu",
+  "csrc/kernels/patch_embed.cu",
+  "csrc/kernels/pi05/pi05_geglu_nvfp4_quant.cu",
+  "csrc/kernels/quantize.cu",
+  "csrc/kernels/qwen3_qkv_post_proc.cu",
+  "csrc/kernels/resize_norm.cu",
+  "csrc/kernels/rms_norm_hf_bf16.cu",
+  "csrc/kernels/rope.cu",
+  "csrc/kernels/rope_qwen3.cu",
+  "csrc/kernels/silu_mul_qwen36.cu",
+  "csrc/kernels/silu_mul_to_nvfp4_swizzled.cu",
+  "csrc/kernels/softmax.cu",
+  "csrc/quantize/ada_layer_norm_fp8.cu",
+  "csrc/quantize/bf16_weight_to_nvfp4_swizzled.cu",
+  "csrc/quantize/bias_gelu_quantize_fp8.cu",
+  "csrc/quantize/fp8_block128_dequant.cu",
+  "csrc/quantize/fp8_block128_to_nvfp4_swizzled.cu",
+  "csrc/quantize/fp8_per_token_block_quant.cu",
+  "csrc/quantize/gelu_mul_quant_nvfp4_swizzled.cu",
+  "csrc/quantize/nvfp4_sf_reshape_sm120.cu",
+  "csrc/quantize/qkv_split_norm_rope_bf16.cu",
+  "csrc/quantize/rope_apply_bf16.cu",
+  "csrc/quantize/tq_dequant_cutlass.cu",
+  "csrc/quantize/tq_dequant_kv.cu",
+  "csrc/quantize/wmma_probe.cu",
+]
+
+[kernel.gemm_kernels]
+backend = "cuda"
+depends = ["torch", "cutlass_4_4"]
+include = ["csrc/gemm"]
+cuda-minver = "13.0"
+cuda-capabilities = ["12.0a"]
+cuda-flags = [
+  "-std=c++17",
+  "-O3",
+  "--expt-relaxed-constexpr",
+  "-O3",
+]
+src = [
+  "csrc/gemm/gemm_kernels.cu",
+]
+
+[kernel.motus_action_ffn_v6t_sm120]
+backend = "cuda"
+depends = ["torch"]
+include = ["csrc/kernels"]
+cuda-minver = "13.0"
+cuda-capabilities = ["12.0a"]
+cuda-flags = [
+  "-std=c++17",
+  "-O3",
+  "--expt-relaxed-constexpr",
+  "-O3",
+  "--use_fast_math",
+  "-DV6T_VARIANT_NAME=ku128_sd4",
+  "-DV6T_BLOCK_K_UP=128",
+  "-DV6T_BLOCK_K_DN=256",
+  "-DV6T_NUM_WARPS=4",
+  "-DV6T_STAGES_UP=3",
+  "-DV6T_STAGES_DN=4",
+  "-DV6T_BLOCK_N_UP=32",
+  "-DV6T_BLOCK_N_DN=32",
+  "-DV6T_LAUNCH_MIN=8",
+]
+src = [
+  "csrc/kernels/megakernel/action_ffn_megakernel_v6t_sm120.cu",
+]
+
+[kernel.motus_aux_sm120]
+backend = "cuda"
+depends = ["torch"]
+include = ["csrc", "csrc/attention/sage2", "csrc/attention/sage2/qattn", "csrc/conv", "csrc/conv/motus", "csrc/kernels", "csrc/quantize"]
+cuda-minver = "13.0"
+cuda-capabilities = ["12.0a"]
+cuda-flags = [
+  "-std=c++17",
+  "-O3",
+  "--expt-relaxed-constexpr",
+  "-O3",
+  "--use_fast_math",
+]
+src = [
+  "csrc/attention/sage2/sage2_attn_raw.cu",
+  "csrc/conv/fp8_conv2d_3x3_sm120_v1.cu",
+  "csrc/conv/fp8_conv3d_sm120_v17.cu",
+  "csrc/conv/fp8_conv3d_sm120_v18.cu",
+  "csrc/conv/motus/motus_bf16_rms_silu_quant_nvfp4_sm120.cu",
+  "csrc/conv/motus/motus_fp4_conv3d_v19sf_sm120.cu",
+  "csrc/conv/motus/motus_fp4_conv3d_v19sfb_k128_sm120.cu",
+  "csrc/conv/motus/motus_fp4_conv3d_v19sfb_sm120.cu",
+]
+
+[kernel.motus_und_ffn_sm120]
+backend = "cuda"
+depends = ["torch"]
+include = ["csrc/kernels"]
+cuda-minver = "13.0"
+cuda-capabilities = ["12.0a"]
+cuda-flags = [
+  "-std=c++17",
+  "-O3",
+  "--expt-relaxed-constexpr",
+  "-O3",
+  "--use_fast_math",
+  "-DV5S_BLOCK_K_UP=64",
+  "-DV5S_BLOCK_K_DN=128",
+  "-DV5S_BLOCK_N_UP=64",
+  "-DV5S_BLOCK_N_DN=32",
+  "-DV5S_LAUNCH_MIN=8",
+]
+src = [
+  "csrc/kernels/megakernel/tinyfp8_kernels_sm120.cu",
+  "csrc/kernels/megakernel/und_ffn_megakernel_v5split_stage3_sm120.cu",
+  "csrc/kernels/megakernel/und_ffn_megakernel_v5t_sm120.cu",
+]
+
+[kernel.nvfp4_skinny_sm120]
+backend = "cuda"
+depends = ["torch"]
+include = ["csrc", "csrc/gemm/fp4"]
+cuda-minver = "13.0"
+cuda-capabilities = ["12.0a"]
+cuda-flags = [
+  "-std=c++17",
+  "-O3",
+  "--expt-relaxed-constexpr",
+  "-O3",
+  "--ftz=true",
+  "--prec-div=false",
+  "--prec-sqrt=false",
+]
+src = [
+  "csrc/gemm/fp4/nvfp4_skinny_attention_batched_sm120.cu",
+  "csrc/gemm/fp4/nvfp4_skinny_attention_sm120.cu",
+  "csrc/gemm/fp4/nvfp4_skinny_consumers_sm120.cu",
+  "csrc/gemm/fp4/nvfp4_skinny_gemm_sm120.cu",
+  "csrc/kernels/fp8_prefill_fp16.cu",
+  "csrc/kernels/fused_qkv_attention.cu",
+  "csrc/kernels/nvfp4_prefill_sm120.cu",
+]
+
+[kernel.pi05_decoder_fused_bf16]
+backend = "cuda"
+depends = ["torch"]
+include = ["csrc/kernels"]
+cuda-minver = "13.0"
+cuda-capabilities = ["12.0a"]
+cuda-flags = [
+  "-std=c++17",
+  "-O3",
+  "--expt-relaxed-constexpr",
+  "-O3",
+  "--ftz=true",
+  "--prec-div=false",
+  "--prec-sqrt=false",
+]
+src = [
+  "csrc/kernels/pi05/pi05_decoder_fused_bf16.cu",
+  "csrc/kernels/pi05/pi05_iso_batch.cu",
+]
+
+[kernel.pi05_decoder_skinny_fp4_sm120]
+backend = "cuda"
+depends = ["torch"]
+include = ["csrc/kernels", "csrc/gemm/fp4"]
+cuda-minver = "13.0"
+cuda-capabilities = ["12.0a"]
+cuda-flags = [
+  "-std=c++17",
+  "-O3",
+  "--expt-relaxed-constexpr",
+  "-O3",
+  "--ftz=true",
+  "--prec-div=false",
+  "--prec-sqrt=false",
+]
+src = [
+  "csrc/kernels/pi05/pi05_decoder_skinny_fp4_sm120.cu",
+]
+
+[kernel.pi05_decoder_skinny_sm120]
+backend = "cuda"
+depends = ["torch"]
+include = ["csrc/kernels"]
+cuda-minver = "13.0"
+cuda-capabilities = ["12.0a"]
+cuda-flags = [
+  "-std=c++17",
+  "-O3",
+  "--expt-relaxed-constexpr",
+  "-O3",
+  "--ftz=true",
+  "--prec-div=false",
+  "--prec-sqrt=false",
+]
+src = [
+  "csrc/kernels/pi05/pi05_decoder_skinny_fp8_sm120.cu",
+]
+
+[kernel.pi05_decoder_skinny_wide_sm120]
+backend = "cuda"
+depends = ["torch"]
+include = ["csrc/kernels"]
+cuda-minver = "13.0"
+cuda-capabilities = ["12.0a"]
+cuda-flags = [
+  "-std=c++17",
+  "-O3",
+  "--expt-relaxed-constexpr",
+  "-O3",
+  "--ftz=true",
+  "--prec-div=false",
+  "--prec-sqrt=false",
+]
+src = [
+  "csrc/kernels/pi05/pi05_decoder_skinny_wide_sm120.cu",
+]
+
+[kernel.qwen36_flashinfer_xqa]
+backend = "cuda"
+depends = ["torch"]
+include = ["csrc/kernels", "csrc/attention/flashinfer_xqa_src"]
+cuda-minver = "13.0"
+cuda-capabilities = ["12.0a"]
+cuda-flags = [
+  "-std=c++17",
+  "-DBEAM_WIDTH=1",
+  "-DCACHE_ELEM_ENUM=2",
+  "-DDTYPE=__nv_bfloat16",
+  "-DHEAD_ELEMS=256",
+  "-DHEAD_GRP_SIZE=6",
+  "-DINPUT_FP16=0",
+  "-DLOW_PREC_OUTPUT=0",
+  "-DMLA_WRAPPER=0",
+  "-DNDEBUG=1",
+  "-DSLIDING_WINDOW=0",
+  "-DSPEC_DEC=1",
+  "-DTOKENS_PER_PAGE=128",
+  "-DUSE_CUSTOM_BARRIER=1",
+  "-DUSE_INPUT_KV=0",
+  "-DUSE_SM90_MHA=0",
+  "-O3",
+  "--expt-relaxed-constexpr",
+  "-O3",
+  "--ftz=true",
+  "--prec-div=false",
+  "--prec-sqrt=false",
+  "-U__CUDA_NO_BFLOAT16_OPERATORS__",
+  "-U__CUDA_NO_BFLOAT162_OPERATORS__",
+]
+src = [
+  "csrc/attention/flashinfer_xqa_src/mha.cu",
+  "csrc/kernels/qwen36_flashinfer_xqa.cu",
+]
+
+[kernel.qwen3_prefill_sm120]
+backend = "cuda"
+depends = ["torch"]
+include = ["csrc", "csrc/attention/sage2", "csrc/attention/sage2/qattn", "csrc/kernels", "csrc/quantize"]
+cuda-minver = "13.0"
+cuda-capabilities = ["12.0a"]
+cuda-flags = [
+  "-std=c++17",
+  "-O3",
+  "--expt-relaxed-constexpr",
+  "-O3",
+  "--use_fast_math",
+]
+src = [
+  "csrc/attention/fmha_fp8_causal_gqa_sm120.cu",
+  "csrc/attention/sage2/sage2_attn_f8_raw.cu",
+]
+
+[kernel.shared_arith]
+backend = "cuda"
+depends = ["torch"]
+include = ["csrc/kernels/shared_arith"]
+cuda-minver = "13.0"
+cuda-capabilities = ["12.0a"]
+cuda-flags = [
+  "-std=c++17",
+  "-O3",
+  "--expt-relaxed-constexpr",
+  "-O3",
+]
+src = [
+  "csrc/kernels/shared_arith/shared_arith.cu",
+]
+
+[kernel.sm120_fp8_smallm]
+backend = "cuda"
+depends = ["torch"]
+include = ["csrc/gemm", "csrc/kernels"]
+cuda-minver = "13.0"
+cuda-capabilities = ["12.0a"]
+cuda-flags = [
+  "-std=c++17",
+  "-O3",
+  "--expt-relaxed-constexpr",
+  "-O3",
+  "--use_fast_math",
+]
+src = [
+  "csrc/gemm/fp8_smallM_handtuned_ldmatrix_sm120.cu",
+  "csrc/gemm/fp8_smallM_handtuned_sm120.cu",
+  "csrc/gemm/fp8_smallM_handtuned_splitk_sm120.cu",
+  "csrc/gemm/fp8_smallM_splitk_block128_sm120.cu",
+]
+
+[kernel.sm120_nvfp4_ffn]
+backend = "cuda"
+depends = ["torch", "cutlass_4_4"]
+include = ["csrc/gemm", "csrc/gemm/fp4"]
+cuda-minver = "13.0"
+cuda-capabilities = ["12.0a"]
+cuda-flags = [
+  "-std=c++17",
+  "-DCUTLASS_ENABLE_GDC_FOR_SM100=1",
+  "-O3",
+  "--expt-relaxed-constexpr",
+  "-O3",
+  "--use_fast_math",
+]
+src = [
+  "csrc/gemm/fp4/cutlass_nvfp4_dual_gemm_silu_fp4out_sm120.cu",
+  "csrc/gemm/fp4/cutlass_nvfp4_gemm_bias_gelu_bf16out_sm120.cu",
+  "csrc/gemm/fp4/cutlass_nvfp4_gemm_bias_gelu_fp4out_sm120.cu",
+  "csrc/gemm/fp4/cutlass_nvfp4_gemm_bias_res_k128_sm120.cu",
+  "csrc/gemm/fp4/cutlass_nvfp4_gemm_bias_res_sm120.cu",
+  "csrc/gemm/fp4/cutlass_nvfp4_gemm_dn_streamk_bias_sm120.cu",
+  "csrc/gemm/fp4/cutlass_nvfp4_gemm_glu_fp4out_sm120.cu",
+]
+
+[kernel.sm120_nvfp4_gelu_fp8]
+backend = "cuda"
+depends = ["torch", "cutlass_4_4"]
+include = ["csrc/gemm", "csrc/gemm/fp4"]
+cuda-minver = "13.0"
+cuda-capabilities = ["12.0a"]
+cuda-flags = [
+  "-std=c++17",
+  "-O3",
+  "--expt-relaxed-constexpr",
+  "-O3",
+  "--ftz=true",
+  "--prec-div=false",
+  "--prec-sqrt=false",
+]
+src = [
+  "csrc/gemm/fp4/cutlass_nvfp4_gemm_bias_gelu_fp8out_k128_sm120.cu",
+]

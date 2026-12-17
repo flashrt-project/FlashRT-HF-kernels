@@ -59,6 +59,7 @@ on:
       - "fp8-cross-attention-blackwell/**"
       - "fused-mlp-megakernels-blackwell/**"
       - "masked-mha-runtime/**"
+      - "vla-pipeline-runtime/**"
   workflow_dispatch:
     inputs:
       package:
@@ -122,6 +123,7 @@ on:
           - fp8-cross-attention-blackwell
           - fused-mlp-megakernels-blackwell
           - masked-mha-runtime
+          - vla-pipeline-runtime
       variants:
         description: "Optional comma-separated variants supported by the current builder"
         required: false
@@ -203,6 +205,7 @@ jobs:
           - fp8-cross-attention-blackwell
           - fused-mlp-megakernels-blackwell
           - masked-mha-runtime
+          - vla-pipeline-runtime
 
     steps:
       - uses: actions/checkout@v4
@@ -226,18 +229,18 @@ jobs:
           fi
 
       - name: Run free static release preflight for ${{ matrix.package }}
-        if: (github.event_name == 'push' && steps.changes.outputs.changed == 'true') || github.event.inputs.package == 'all' || github.event.inputs.package == matrix.package
+        if: (matrix.package != 'vla-pipeline-runtime' || inputs.package == matrix.package) && ((github.event_name == 'push' && steps.changes.outputs.changed == 'true') || github.event.inputs.package == 'all' || github.event.inputs.package == matrix.package)
         shell: bash
         run: |
           set -euo pipefail
           python scripts/prebuild_check.py --package "${{ matrix.package }}"
 
       - name: Install Nix for free builder preflight
-        if: (github.event_name == 'push' && steps.changes.outputs.changed == 'true') || github.event.inputs.package == 'all' || github.event.inputs.package == matrix.package
+        if: (matrix.package != 'vla-pipeline-runtime' || inputs.package == matrix.package) && ((github.event_name == 'push' && steps.changes.outputs.changed == 'true') || github.event.inputs.package == 'all' || github.event.inputs.package == matrix.package)
         uses: cachix/install-nix-action@v31
 
       - name: Validate exact builder configuration before HF Jobs
-        if: (github.event_name == 'push' && steps.changes.outputs.changed == 'true') || github.event.inputs.package == 'all' || github.event.inputs.package == matrix.package
+        if: (matrix.package != 'vla-pipeline-runtime' || inputs.package == matrix.package) && ((github.event_name == 'push' && steps.changes.outputs.changed == 'true') || github.event.inputs.package == 'all' || github.event.inputs.package == matrix.package)
         shell: bash
         run: |
           set -euo pipefail
@@ -264,7 +267,7 @@ jobs:
           fi
 
       - name: Ensure Kernel Hub repo exists for ${{ matrix.package }}
-        if: (github.event_name == 'push' && steps.changes.outputs.changed == 'true') || github.event.inputs.package == 'all' || github.event.inputs.package == matrix.package
+        if: (matrix.package != 'vla-pipeline-runtime' || inputs.package == matrix.package) && ((github.event_name == 'push' && steps.changes.outputs.changed == 'true') || github.event.inputs.package == 'all' || github.event.inputs.package == matrix.package)
         shell: bash
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -275,7 +278,34 @@ jobs:
           import os
           from huggingface_hub import HfApi
 
-          HfApi(token=os.environ["HF_TOKEN"]).create_repo(
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          if "${{ matrix.package }}" == "vla-pipeline-runtime":
+              repo = "flashrt/vla-pipeline-runtime"
+              if "${{ github.event.inputs.variants }}" != "torch211-cxx11-cu130-x86_64-linux":
+                  raise SystemExit("Select the single validated SM120 variant")
+              account = api.whoami()
+              if account["name"] != "liangsu9988" or not any(
+                  o["name"] == "flashrt" and o.get("roleInOrg") in ("admin", "write")
+                  for o in account["orgs"]
+              ):
+                  raise SystemExit("Check HF Jobs identity and flashrt write access")
+              from huggingface_hub.utils import build_hf_headers, get_session
+              for kind in ("kernel", "model"):
+                  # auth_check() in some hub clients rejects the kernel type locally.
+                  get_session().get(
+                      f"{api.endpoint}/api/{kind}s/{repo}/auth-check/write",
+                      headers=build_hf_headers(token=os.environ["HF_TOKEN"]),
+                  ).raise_for_status()
+                  if not api.repo_info(repo, repo_type=kind).private:
+                      raise SystemExit("Both candidate repositories must be private")
+              if "${{ github.event.inputs.mirror_only }}" != "true":
+                  if any(b.name == "v1" for b in api.list_repo_refs(repo, repo_type="kernel").branches):
+                      raise SystemExit("Candidate already exists")
+                  if any(job.status.stage.lower() in ("pending", "running") and
+                         job.flavor == "cpu-xl" for job in api.list_jobs(namespace=account["name"])):
+                      raise SystemExit("Check existing CPU jobs before submitting")
+              raise SystemExit(0)
+          api.create_repo(
               repo_id="flashrt/${{ matrix.package }}",
               repo_type="kernel",
               exist_ok=True,
@@ -283,7 +313,7 @@ jobs:
           PY
 
       - name: Build and upload ${{ matrix.package }} via HF Jobs
-        if: ((github.event_name == 'push' && steps.changes.outputs.changed == 'true') || github.event.inputs.package == 'all' || github.event.inputs.package == matrix.package) && github.event.inputs.mirror_only != 'true'
+        if: (matrix.package != 'vla-pipeline-runtime' || inputs.package == matrix.package) && ((github.event_name == 'push' && steps.changes.outputs.changed == 'true') || github.event.inputs.package == 'all' || github.event.inputs.package == matrix.package) && github.event.inputs.mirror_only != 'true'
         shell: bash
         timeout-minutes: 360
         env:
@@ -398,7 +428,12 @@ jobs:
           PY
                 continue
               fi
+              upload_options=()
+              if [[ "${{ matrix.package }}" == vla-pipeline-runtime ]]; then
+                upload_options+=(--private)
+              fi
               nix run "$builder_ref" -- build-and-upload \
+                "${upload_options[@]}" \
                 --variant "$variant" \
                 --max-jobs 1 \
                 --cores 8 \
@@ -418,7 +453,7 @@ jobs:
             sh -c "printf '%s' '$remote_script' | base64 -d | bash"
 
       - name: Mirror ${{ matrix.package }} for legacy kernels clients
-        if: (github.event_name == 'push' && steps.changes.outputs.changed == 'true') || github.event.inputs.package == 'all' || github.event.inputs.package == matrix.package
+        if: (matrix.package != 'vla-pipeline-runtime' || (inputs.package == matrix.package && inputs.mirror_only)) && ((github.event_name == 'push' && steps.changes.outputs.changed == 'true') || github.event.inputs.package == 'all' || github.event.inputs.package == matrix.package)
         shell: bash
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
