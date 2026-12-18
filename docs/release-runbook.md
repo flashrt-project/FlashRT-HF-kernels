@@ -59,6 +59,42 @@ For full HF packaging, run `kernel-builder build-and-copy` from each package.
 That command does not accept a single `--variant`; it builds every applicable
 variant declared by `build.toml`.
 
+## LeRobot SM120 components
+
+Use the four component directories on Linux x86_64. Run the read-only
+planner at the repository root with Python 3.11+, huggingface_hub and Nix.
+
+```bash
+python scripts/check_sm120_release.py --output /tmp/sm120-plan.json
+```
+
+The planner resolves each flake lock, checks sources and architecture,
+requires matching builder matrices and reads public kernel v1 metadata.
+A locally built CLI from the locked fork can be supplied with
+`--local-builder /absolute/path/to/kernel-builder`. The planner has no
+submission or upload step. Review the source, local correctness and
+performance gates before dispatch.
+
+| Torch CXX11 | CUDA versions in the current pinned x86_64 Linux matrix |
+| --- | --- |
+| 2.11 | 12.8, 13.0 |
+| 2.12 | 13.0, 13.2 |
+| 2.13 | 13.0, 13.2 |
+
+Only an explicit manual selection of `lerobot-sm120` or one of its four
+packages in `build-kernels-hf-jobs.yml` can submit these builds. Leave
+`variants` empty for all applicable missing variants or pass exact
+comma-separated IDs from the report for a targeted repair. The workflow
+groups missing pairs by CUDA family to share dependencies and serializes
+the groups. Existing compatible artifacts are retained. A stale rerun
+must start from the plan step. Review mismatched, retired or incomplete
+artifacts separately before changing existing v1 content.
+
+After the build, dispatch the same selection with `mirror_only=true` to
+sync the legacy model v1 and main aliases and audit coverage without
+starting HF Jobs. Use the full bundle and blank variants for the final
+coverage check. Validate each published build on its matching runtime.
+
 ## Built-Artifact Validation
 
 After each package builds:

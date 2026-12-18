@@ -5,8 +5,7 @@ version = 1
 backends = ["cuda"]
 
 [general.cuda]
-minver = "13.0"
-maxver = "13.0"
+minver = "12.8"
 
 [general.hub]
 repo-id = "flashrt/flashrt-core-sm120"
@@ -51,7 +50,7 @@ src = [
 backend = "cuda"
 depends = ["torch", "cutlass_4_4"]
 include = ["csrc", "csrc/gemm", "csrc/gemm/fp4", "csrc/kernels", "csrc/quantize"]
-cuda-minver = "13.0"
+cuda-minver = "12.8"
 cuda-capabilities = ["12.0a"]
 cuda-flags = [
   "-std=c++17",
@@ -103,7 +102,7 @@ src = [
 backend = "cuda"
 depends = ["torch"]
 include = ["csrc", "csrc/gemm/fp4"]
-cuda-minver = "13.0"
+cuda-minver = "12.8"
 cuda-capabilities = ["12.0a"]
 cuda-flags = [
   "-std=c++17",
@@ -123,7 +122,7 @@ src = [
 backend = "cuda"
 depends = ["torch", "cutlass_4_4"]
 include = ["csrc/gemm", "csrc/gemm/fp4"]
-cuda-minver = "13.0"
+cuda-minver = "12.8"
 cuda-capabilities = ["12.0a"]
 cuda-flags = [
   "-std=c++17",

@@ -57,3 +57,41 @@ def test_decoder_fallbacks():
     assert callable(core.ada_rms_norm_style_fp8)
     assert callable(core.rms_norm_fp16)
     assert callable(core.gpu_repeat_interleave_heads)
+
+@pytest.mark.parametrize("cfg", [16, 17, 18])
+@pytest.mark.parametrize("pdl", [False, True])
+@pytest.mark.parametrize("bf16", [False, True])
+def test_skinny_large_tile_replay(cfg, pdl, bf16):
+    """Compare the 48-row CTA with small static-storage launches on the same rows."""
+    core = runtime._load_component()
+    op = core.nvfp4_skinny_gemm_bf16_act if bf16 else core.nvfp4_skinny_gemm
+    m, n, k = 49, 128, 2048
+    stream = torch.cuda.Stream()
+    with torch.cuda.stream(stream):
+        # Packed E2M1 ones and E4M3 unit scales are invariant under weight packing.
+        w = torch.full((n, k // 2), 0x22, dtype=torch.uint8, device="cuda")
+        sw = torch.full((n, k // 16), 0x38, dtype=torch.uint8, device="cuda")
+        if bf16:
+            a = torch.rand((m, k), dtype=torch.bfloat16, device="cuda")
+            sa = torch.ones(1, dtype=torch.float32, device="cuda")
+        else:
+            a = torch.randint(1, 8, (m, k // 2), dtype=torch.uint8, device="cuda")
+            sa = torch.full((m, k // 16), 0x38, dtype=torch.uint8, device="cuda")
+        out = torch.empty((m, n), dtype=torch.float32, device="cuda")
+        ref = torch.empty_like(out)
+
+        def run(dst, start, stop):
+            scale = sa if bf16 else sa[start:]
+            assert op(a[start:].data_ptr(), scale.data_ptr(), w.data_ptr(), sw.data_ptr(),
+                      dst[start:].data_ptr(), stop - start, n, k, cfg, pdl, stream.cuda_stream) == 0
+
+        run(out, 0, m)
+        graph = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(graph, stream=stream):
+            run(out, 0, m)
+        out.fill_(float("nan"))
+        graph.replay()
+        run(ref, 0, 32)
+        run(ref, 32, m)
+        assert torch.isfinite(out).all() and torch.count_nonzero(out)
+        assert torch.equal(out, ref)

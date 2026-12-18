@@ -189,12 +189,20 @@ __device__ __forceinline__ uint32_t pack_bf2(float a, float b) {
 }
 
 // Host-side launch with the programmatic-stream-serialization attribute.
+#if CUDART_VERSION < 13000
+template <int DynamicBytes = 0, typename... Args>
+#else
 template <typename... Args>
+#endif
 inline int launch_ex(const void* fn, dim3 grid, dim3 block, cudaStream_t stream, bool pdl, Args... args) {
     cudaLaunchConfig_t cfg = {};
     cfg.gridDim = grid;
     cfg.blockDim = block;
+#if CUDART_VERSION < 13000
+    cfg.dynamicSmemBytes = DynamicBytes;
+#else
     cfg.dynamicSmemBytes = 0;
+#endif
     cfg.stream = stream;
     cudaLaunchAttribute attr[1];
     attr[0].id = cudaLaunchAttributeProgrammaticStreamSerialization;

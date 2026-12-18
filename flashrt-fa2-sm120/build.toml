@@ -5,8 +5,7 @@ version = 1
 backends = ["cuda"]
 
 [general.cuda]
-minver = "13.0"
-maxver = "13.0"
+minver = "12.8"
 
 [general.hub]
 repo-id = "flashrt/flashrt-fa2-sm120"
@@ -157,7 +156,7 @@ src = [
 backend = "cuda"
 depends = ["torch"]
 include = ["csrc", "csrc/attention/flash_attn_2_src", "csrc/attention/flash_attn_2_src/flash_attn", "csrc/attention/flash_attn_2_src/cutlass/include"]
-cuda-minver = "13.0"
+cuda-minver = "12.8"
 cuda-capabilities = ["12.0"]
 cuda-flags = [
   "-std=c++17",

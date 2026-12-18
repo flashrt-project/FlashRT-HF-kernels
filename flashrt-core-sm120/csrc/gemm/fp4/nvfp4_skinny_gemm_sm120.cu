@@ -16,6 +16,16 @@ __device__ __forceinline__ __nv_bfloat16 f2b(float v) {
     return r;
 }
 
+#if CUDART_VERSION < 13000
+// CUDA 12.8 ptxas limits static shared storage to 48 KiB. Keep the
+// same padded row strides and the same MT=3 tile for KC=2048.
+template <int KC, int MT>
+constexpr int dynamic_tile_bytes() {
+    constexpr int bytes = 16 * MT * (KC / 2 + 16 + KC / 16 + 4);
+    return bytes > 48 * 1024 ? bytes : 0;
+}
+#endif
+
 // One CTA: BN weight rows x KC of K for MT 16-row tiles (blockIdx.z picks the row group).
 template <int BN, int KC, int NW, int MT, bool ABF16, bool PDL, bool FGATE = false>
 __global__ void __launch_bounds__(NW * 32)
@@ -33,8 +43,22 @@ gemm_kernel(const void* __restrict__ A_, const uint8_t* __restrict__ SFA, const 
     constexpr int SSTR = SB + 4;
     static_assert(NT % NW == 0, "n8 tiles must split across warps");
     static_assert(KC % 128 == 0, "K chunk must be a multiple of 128");
+#if CUDART_VERSION < 13000
+    uint8_t *sA, *sS;
+    if constexpr (dynamic_tile_bytes<KC, MT>() != 0) {
+        extern __shared__ __align__(16) uint8_t tile[];
+        sA = tile;
+        sS = tile + ROWS * ASTR;
+    } else {
+        __shared__ __align__(16) uint8_t activations[ROWS * ASTR];
+        __shared__ __align__(16) uint8_t scales[ROWS * SSTR];
+        sA = activations;
+        sS = scales;
+    }
+#else
     __shared__ __align__(16) uint8_t sA[ROWS * ASTR];
     __shared__ __align__(16) uint8_t sS[ROWS * SSTR];
+#endif
 
     const int tid = threadIdx.x, warp = tid >> 5, lane = tid & 31, t0 = lane & 3, t1 = lane >> 2;
     const int n0 = blockIdx.x * BN;
@@ -282,6 +306,15 @@ int launch_mt(const void* A, const uint8_t* SFA, const float* a_gs, const uint8_
     const dim3 grid(N / BN, K / KC, (M + 16 * MT - 1) / (16 * MT));
     const void* fn = pdl ? (const void*)gemm_kernel<BN, KC, NW, MT, ABF16, true>
                          : (const void*)gemm_kernel<BN, KC, NW, MT, ABF16, false>;
+#if CUDART_VERSION < 13000
+    constexpr int bytes = dynamic_tile_bytes<KC, MT>();
+    if constexpr (bytes != 0) {
+        const auto status = cudaFuncSetAttribute(fn, cudaFuncAttributeMaxDynamicSharedMemorySize, bytes);
+        if (status != cudaSuccess) return static_cast<int>(status);
+        return launch_ex<bytes>(fn, grid, dim3(NW * 32), stream, pdl, A, SFA, a_gs, W, SFB,
+                                partials, M, N, K, SkinnyFusedEpilogue{});
+    }
+#endif
     return launch_ex(fn, grid, dim3(NW * 32), stream, pdl, A, SFA, a_gs, W, SFB, partials, M, N, K,
                      SkinnyFusedEpilogue{});
 }
