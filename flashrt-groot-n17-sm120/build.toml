@@ -1,0 +1,114 @@
+[general]
+name = "flashrt-groot-n17-sm120"
+license = "Apache-2.0"
+version = 1
+backends = ["cuda"]
+
+[general.cuda]
+minver = "13.0"
+maxver = "13.0"
+
+[general.hub]
+repo-id = "flashrt/flashrt-groot-n17-sm120"
+
+[torch]
+include = ["torch-ext", "csrc", "csrc/gemm", "csrc/gemm/fp4", "csrc/kernels", "csrc/quantize"]
+src = [
+  "torch-ext/torch_binding.cpp",
+  "torch-ext/bindings.cpp",
+  "torch-ext/pipeline_abi.h",
+  "csrc/context.h",
+  "csrc/gemm/fp4/nvfp4_skinny_attention_batched_sm120.cuh",
+  "csrc/gemm/fp4/nvfp4_skinny_attention_sm120.cuh",
+  "csrc/gemm/fp4/nvfp4_skinny_common.cuh",
+  "csrc/gemm/fp4/nvfp4_skinny_consumers_sm120.cuh",
+  "csrc/gemm/gemm_runner.h",
+  "csrc/kernels/activation.cuh",
+  "csrc/kernels/attention_cublas.cuh",
+  "csrc/kernels/decoder_fused.cuh",
+  "csrc/kernels/elementwise.cuh",
+  "csrc/kernels/embedding_lookup_bf16.cuh",
+  "csrc/kernels/fp8_prefill_fp16.cuh",
+  "csrc/kernels/fusion.cuh",
+  "csrc/kernels/gelu_mul.cuh",
+  "csrc/kernels/kernels.h",
+  "csrc/kernels/linear_f32.cuh",
+  "csrc/kernels/norm.cuh",
+  "csrc/kernels/patch_embed.cuh",
+  "csrc/kernels/quantize.cuh",
+  "csrc/kernels/resize_norm.cuh",
+  "csrc/kernels/rope.cuh",
+  "csrc/kernels/rope_vec.cuh",
+  "csrc/kernels/softmax.cuh",
+  "csrc/kernels/vla_preprocess.cuh",
+  "csrc/quantize/ada_layer_norm_fp8.cuh",
+]
+
+[kernel.flash_rt_kernels]
+backend = "cuda"
+depends = ["torch", "cutlass_4_4"]
+include = ["csrc", "csrc/gemm", "csrc/gemm/fp4", "csrc/kernels", "csrc/quantize"]
+cuda-minver = "13.0"
+cuda-capabilities = ["12.0a"]
+cuda-flags = [
+  "-std=c++17",
+  "-DENABLE_ACTION_FFN_MEGAKERNEL_V6T=1",
+  "-DENABLE_CUTLASS_SM120_BLOCK_FP8=1",
+  "-DENABLE_CUTLASS_SM120_NVFP4_W4A16=1",
+  "-DENABLE_DECODE_GEMV_M1=1",
+  "-DENABLE_FP8_CONV2D_3X3_V1=1",
+  "-DENABLE_FP8_CONV3D_V17=1",
+  "-DENABLE_FP8_CONV3D_V18=1",
+  "-DENABLE_MOTUS=1",
+  "-DENABLE_MOTUS_SAGE2_RAW=1",
+  "-DENABLE_NVFP4=1",
+  "-DENABLE_PI05_NVFP4=1",
+  "-DENABLE_QWEN36_FLASHINFER_XQA=1",
+  "-DENABLE_QWEN3_FP8_PREFILL_ATTN=1",
+  "-DENABLE_SAGE2_F8_RAW=1",
+  "-DENABLE_TINYFP8_KERNELS=1",
+  "-DENABLE_UND_FFN_MEGAKERNEL_V5T=1",
+  "-DFLASHRT_HAVE_AUDIO_CODEBOOK=1",
+  "-DFLASHRT_HAVE_NVFP4_SWIZZLE=1",
+  "-DFLASHRT_NVFP4_SKINNY_SM120=1",
+  "-DFLASHRT_PERIODIC_STYLE_NORMS=1",
+  "-DFLASHRT_PI05_DECODER_FP4_SM120=1",
+  "-DFLASHRT_PI05_DECODER_FUSED_BF16=1",
+  "-DFLASHRT_PI05_DECODER_SKINNY_SM120=1",
+  "-DFLASHRT_PI05_DECODER_SKINNY_WIDE_SM120=1",
+  "-DFLASHRT_SHARED_ARITH=1",
+  "-O3",
+  "--expt-relaxed-constexpr",
+  "-O3",
+  "--ftz=true",
+  "--prec-div=false",
+  "--prec-sqrt=false",
+]
+src = [
+  "csrc/kernels/decoder_fused.cu",
+  "csrc/kernels/embedding_lookup_bf16.cu",
+  "csrc/kernels/rope_qwen3.cu",
+  "csrc/quantize/ada_layer_norm_fp8.cu",
+]
+
+[kernel.nvfp4_skinny_sm120]
+backend = "cuda"
+depends = ["torch"]
+include = ["csrc", "csrc/gemm/fp4"]
+cuda-minver = "13.0"
+cuda-capabilities = ["12.0a"]
+cuda-flags = [
+  "-std=c++17",
+  "-O3",
+  "--expt-relaxed-constexpr",
+  "-O3",
+  "--ftz=true",
+  "--prec-div=false",
+  "--prec-sqrt=false",
+]
+src = [
+  "csrc/gemm/fp4/nvfp4_skinny_attention_batched_sm120.cu",
+  "csrc/gemm/fp4/nvfp4_skinny_attention_sm120.cu",
+  "csrc/gemm/fp4/nvfp4_skinny_consumers_sm120.cu",
+  "csrc/kernels/fp8_prefill_fp16.cu",
+]
