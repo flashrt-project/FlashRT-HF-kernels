@@ -12,7 +12,8 @@
       self,
       kernel-builder,
     }:
-    kernel-builder.lib.genKernelFlakeOutputs {
+    import ../scripts/sm120-triton.nix {
+      inherit kernel-builder;
       inherit self;
       path = ./.;
     };

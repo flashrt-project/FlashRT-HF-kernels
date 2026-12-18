@@ -183,6 +183,30 @@ jobs:
           MODE: ${{ inputs.mirror_only && 'mirror' || 'build' }}
         run: |
           python scripts/check_sm120_release.py --mode "$MODE" --package "$TARGET" --variants "$VARIANTS"
+      - name: Check locked Triton wheels before billing
+        if: "!inputs.mirror_only && steps.plan.outputs.batches != '[]'"
+        shell: bash
+        env:
+          BATCHES: ${{ steps.plan.outputs.batches }}
+        run: |
+          set -euo pipefail
+          cd flashrt-core-sm120
+          for variant in $(jq -r '.[].pairs | split(" ")[] | split(":")[1]' <<< "$BATCHES" | sort -u); do
+            [[ "$variant" == torch211-* ]] && continue
+            drv=$(nix path-info --derivation ".#redistributable.$variant")
+            nix-store -qR "$drv" > "$RUNNER_TEMP/closure"
+            triton=$(grep -E -- '-python3[.]13-triton-3[.]7[.][01][.]drv$' "$RUNNER_TEMP/closure")
+            [[ -n "$triton" && "$triton" != *$'\n'* ]]
+            nix-store --realise "$triton"
+            wheel=$(grep -E -- "-torch-2[.]1[23][.].*cu1(30|32).*whl[.]drv$" "$RUNNER_TEMP/closure")
+            nix-store --realise "$wheel"
+            for root in $(nix-store -q --outputs "$triton"); do
+              while IFS= read -r -d "" so; do
+                rpath=$(readelf -d "$so" | grep -E 'RPATH|RUNPATH' || true)
+                [[ "$rpath" != */root/.triton/* ]]
+              done < <(find "$root" -type f -name '*.so*' -print0)
+            done
+          done
       - name: Mirror version branches, promote aliases and audit coverage
         if: inputs.mirror_only
         shell: bash

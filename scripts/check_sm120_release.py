@@ -67,8 +67,27 @@ def compatible_source(pkg, variant, sha):
         return subprocess.run(["git", "diff", "--quiet", sha, "--",
                                *(f"{pkg}/{p}" for p in paths)], check=False).returncode == 0
 
-    if not unchanged("torch-ext", "flake.lock", "flake.nix"):
+    if not unchanged("torch-ext", "flake.lock"):
         return False
+    # The reviewed overlay changes only Triton 3.7 for Torch 2.12/2.13.
+    # Torch 2.11 uses Triton 3.6 in both the original and current flakes.
+    overlay = "scripts/sm120-triton.nix"
+    if not unchanged("flake.nix") or subprocess.run(
+        ["git", "diff", "--quiet", sha, "--", overlay], check=False
+    ).returncode:
+        if not (variant.startswith("torch211-") and sha in {
+            "db48fd370a0344b1079064af0b5c39760bbb1980",
+            "7c8b01b9ea12c7a5f103d1785c0d9cb4448488cd",
+        }):
+            return False
+        if hashlib.sha256((Path(pkg) / "flake.nix").read_bytes()).hexdigest() != (
+            "611721e0a76c4b1928ff44802f7e874eca0556f381715a10647053e7a2bdabca"
+        ):
+            return False
+        if hashlib.sha256(Path(overlay).read_bytes()).hexdigest() != (
+            "3bf98d898a136f7c6da868454a93a04747d6ab44198f71bc74c0f5c15896dbe2"
+        ):
+            return False
     if unchanged("csrc", "build.toml"):
         return True
     if sha != "db48fd370a0344b1079064af0b5c39760bbb1980" or variant != "torch211-cxx11-cu130-x86_64-linux":
