@@ -50,3 +50,10 @@ def test_classes_and_signature():
         core.quantize_fp8_static(1, 2)
     with pytest.raises(TypeError):
         core.quantize_fp8_static(1, 2, 3, 4, n=4)
+
+
+def test_decoder_fallbacks():
+    core = runtime._load_component()
+    assert callable(core.ada_rms_norm_style_fp8)
+    assert callable(core.rms_norm_fp16)
+    assert callable(core.gpu_repeat_interleave_heads)

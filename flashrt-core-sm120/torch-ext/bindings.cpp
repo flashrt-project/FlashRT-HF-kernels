@@ -856,4 +856,92 @@ void bind_flash_rt_kernels(py::module& m) {
     m.def("nvfp4_sf_swizzled_bytes",
         &flash_rt::fp4::nvfp4_sf_swizzled_bytes,
         py::arg("rows"), py::arg("D"));
+
+    m.def("ada_rms_norm_style_fp8", [](uintptr_t x, uintptr_t weight, uintptr_t style,
+                                        uintptr_t out, uintptr_t gate_out,
+                                        int seq_len, int dim, float eps,
+                                        uintptr_t d_scale, uintptr_t stream) {
+        ada_rms_norm_style_fp8(typed_ptr<__nv_bfloat16>(x), typed_ptr<__nv_bfloat16>(weight),
+                               typed_ptr<__nv_bfloat16>(style),
+                               typed_ptr<__nv_fp8_e4m3>(out), typed_ptr<__nv_bfloat16>(gate_out),
+                               seq_len, dim, eps,
+                               reinterpret_cast<const float*>(d_scale), to_stream(stream));
+    }, py::arg("x"), py::arg("weight"), py::arg("style"),
+       py::arg("out"), py::arg("gate_out"),
+       py::arg("seq_len"), py::arg("dim"), py::arg("eps") = 1e-6f,
+       py::arg("d_scale") = 0, py::arg("stream") = 0);
+
+    m.def("rms_norm_fp16", [](uintptr_t x, uintptr_t weight, uintptr_t out,
+                               int seq_len, int dim, float eps, uintptr_t stream) {
+        rms_norm_fp16(reinterpret_cast<const __half*>(x), reinterpret_cast<const __half*>(weight),
+                       reinterpret_cast<__half*>(out), seq_len, dim, eps, to_stream(stream));
+    }, py::arg("x"), py::arg("weight"), py::arg("out"),
+       py::arg("seq_len"), py::arg("dim"), py::arg("eps") = 1e-6f, py::arg("stream") = 0);
+
+    m.def("relu_inplace_fp16", [](uintptr_t x, int n, uintptr_t stream) {
+        extern void relu_inplace_fp16(__half*, int, cudaStream_t);
+        relu_inplace_fp16(reinterpret_cast<__half*>(x), n, to_stream(stream));
+    }, py::arg("x"), py::arg("n"), py::arg("stream") = 0);
+
+    m.def("rms_norm_fp8_fp16", [](uintptr_t x, uintptr_t weight, uintptr_t out,
+                                    int seq_len, int dim, float eps,
+                                    uintptr_t d_scale, uintptr_t stream) {
+        rms_norm_fp8_fp16(reinterpret_cast<const __half*>(x), reinterpret_cast<const __half*>(weight),
+                           typed_ptr<__nv_fp8_e4m3>(out), seq_len, dim, eps,
+                           reinterpret_cast<const float*>(d_scale), to_stream(stream));
+    }, py::arg("x"), py::arg("weight"), py::arg("out"),
+       py::arg("seq_len"), py::arg("dim"), py::arg("eps") = 1e-6f,
+       py::arg("d_scale") = 0, py::arg("stream") = 0);
+
+    m.def("ada_layer_norm_fp16", [](uintptr_t x, uintptr_t scale, uintptr_t shift,
+                                     uintptr_t out, int seq_len, int dim, float eps, uintptr_t stream) {
+        extern void ada_layer_norm_fp16(const __half*, const __half*, const __half*,
+                                         __half*, int, int, float, cudaStream_t);
+        ada_layer_norm_fp16(reinterpret_cast<const __half*>(x),
+                             reinterpret_cast<const __half*>(scale),
+                             reinterpret_cast<const __half*>(shift),
+                             reinterpret_cast<__half*>(out),
+                             seq_len, dim, eps, to_stream(stream));
+    }, py::arg("x"), py::arg("scale"), py::arg("shift"),
+       py::arg("out"), py::arg("seq_len"), py::arg("dim"),
+       py::arg("eps") = 1e-5f, py::arg("stream") = 0);
+
+    m.def("layer_norm_no_affine_fp16", [](uintptr_t x, uintptr_t out,
+                                           int seq_len, int dim, float eps, uintptr_t stream) {
+        extern void layer_norm_no_affine_fp16(const __half*, __half*, int, int, float, cudaStream_t);
+        layer_norm_no_affine_fp16(reinterpret_cast<const __half*>(x),
+                                   reinterpret_cast<__half*>(out),
+                                   seq_len, dim, eps, to_stream(stream));
+    }, py::arg("x"), py::arg("out"),
+       py::arg("seq_len"), py::arg("dim"), py::arg("eps") = 1e-5f, py::arg("stream") = 0);
+
+    m.def("gpu_repeat_interleave_heads", [](uintptr_t src, uintptr_t dst,
+                                             int S, int NH_src, int HD, int repeat, uintptr_t stream) {
+        extern void gpu_repeat_interleave_heads(const __half*, __half*, int, int, int, int, cudaStream_t);
+        gpu_repeat_interleave_heads(reinterpret_cast<const __half*>(src),
+                                     reinterpret_cast<__half*>(dst),
+                                     S, NH_src, HD, repeat, to_stream(stream));
+    }, py::arg("src"), py::arg("dst"),
+       py::arg("S"), py::arg("NH_src"), py::arg("HD"), py::arg("repeat"),
+       py::arg("stream") = 0);
+
+    m.def("residual_add_rms_norm_fp8_fp16", [](uintptr_t residual, uintptr_t x,
+                                                 uintptr_t weight, uintptr_t out,
+                                                 int seq_len, int dim, float eps,
+                                                 uintptr_t d_scale, uintptr_t stream) {
+        residual_add_rms_norm_fp8_fp16(reinterpret_cast<__half*>(residual),
+                                        reinterpret_cast<const __half*>(x),
+                                        reinterpret_cast<const __half*>(weight),
+                                        typed_ptr<__nv_fp8_e4m3>(out), seq_len, dim, eps,
+                                        reinterpret_cast<const float*>(d_scale), to_stream(stream));
+    }, py::arg("residual"), py::arg("x"), py::arg("weight"), py::arg("out"),
+       py::arg("seq_len"), py::arg("dim"), py::arg("eps") = 1e-6f,
+       py::arg("d_scale") = 0, py::arg("stream") = 0);
+
+    m.def("mul_fp16", [](uintptr_t a, uintptr_t b, uintptr_t out,
+                         int n, uintptr_t stream) {
+        mul_fp16(reinterpret_cast<const __half*>(a),
+                 reinterpret_cast<const __half*>(b),
+                 reinterpret_cast<__half*>(out), n, to_stream(stream));
+    }, py::arg("a"), py::arg("b"), py::arg("out"), py::arg("n"), py::arg("stream") = 0);
 }
