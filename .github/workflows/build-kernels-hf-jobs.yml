@@ -60,6 +60,10 @@ on:
       - "fused-mlp-megakernels-blackwell/**"
       - "masked-mha-runtime/**"
       - "vla-pipeline-runtime/**"
+      - "flashrt-core-sm120/**"
+      - "flashrt-fa2-sm120/**"
+      - "flashrt-groot-n17-sm120/**"
+      - "flashrt-pi05-sm120/**"
   workflow_dispatch:
     inputs:
       package:
@@ -124,6 +128,11 @@ on:
           - fused-mlp-megakernels-blackwell
           - masked-mha-runtime
           - vla-pipeline-runtime
+          - lerobot-sm120
+          - flashrt-core-sm120
+          - flashrt-fa2-sm120
+          - flashrt-groot-n17-sm120
+          - flashrt-pi05-sm120
       variants:
         description: "Optional comma-separated variants supported by the current builder"
         required: false
@@ -145,7 +154,83 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  lerobot-sm120:
+    name: LeRobot SM120 private release
+    if: github.event_name == 'workflow_dispatch' && (inputs.package == 'lerobot-sm120' || (startsWith(inputs.package, 'flashrt-') && endsWith(inputs.package, '-sm120')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    concurrency:
+      group: flashrt-lerobot-sm120
+      cancel-in-progress: false
+    env:
+      TARGET: ${{ inputs.package }}
+      VARIANT: ${{ inputs.variants }}
+      MIRROR_ONLY: ${{ inputs.mirror_only }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+        if: '!inputs.mirror_only'
+      - name: Validate all selected packages before billing
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$VARIANT" == torch211-cxx11-cu130-x86_64-linux ]]
+          packages=()
+          for pkg in flashrt-core-sm120 flashrt-pi05-sm120 flashrt-groot-n17-sm120 flashrt-fa2-sm120; do
+            if [[ "$TARGET" == lerobot-sm120 || "$TARGET" == "$pkg" ]]; then
+              packages+=("$pkg")
+            fi
+          done
+          (( ${#packages[@]} > 0 ))
+          builder=""
+          for pkg in "${packages[@]}"; do
+            python3 scripts/prebuild_check.py --package "$pkg"
+            ref=$(python3 scripts/resolve_kernel_builder_ref.py --package "$pkg" --variant "$VARIANT")
+            [[ -z "$builder" || "$builder" == "$ref" ]]
+            builder="$ref"
+            if [[ "$MIRROR_ONLY" != true ]]; then
+              (cd "$pkg"; nix run "$ref" -- check-config .
+               nix run "$ref" -- list-variants | grep -Fx "$VARIANT")
+            fi
+          done
+          echo "BUILDER=$builder" >> "$GITHUB_ENV"
+          echo "PACKAGES=${packages[*]}" >> "$GITHUB_ENV"
+          python -m pip install --quiet --upgrade "huggingface_hub>=1.16.0"
+      - name: Check account, private destinations and duplicate jobs
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python scripts/check_sm120_release.py $PACKAGES
+      - name: Build the selected components in one HF Job
+        if: '!inputs.mirror_only'
+        shell: bash
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          set -euo pipefail
+          remote_script=$(
+            {
+              printf 'builder=%q\nvariant=%q\nsha=%q\npackages=%q\n' "$BUILDER" "$VARIANT" "$GITHUB_SHA" "$PACKAGES"
+              cat scripts/build_sm120_components.sh
+            } | base64 -w0
+          )
+          hf jobs run --namespace liangsu9988 --flavor cpu-xl --timeout 6h \
+            --secrets HF_TOKEN ghcr.io/huggingface/kernel-builder-job:latest \
+            sh -c "printf '%s' '$remote_script' | base64 -d | bash"
+      - name: Mirror version branches, promote aliases and audit the single variant
+        if: inputs.mirror_only
+        shell: bash
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          set -euo pipefail
+          for pkg in $PACKAGES; do
+            python scripts/mirror_kernel_legacy_model.py --namespace flashrt --package "$pkg" --repo-root .
+            python scripts/promote_kernel_main_alias.py --namespace flashrt --package "$pkg" --repo-root .
+            python scripts/audit_hub_variant_matrix.py "$pkg" --variant "$VARIANT"
+          done
+
   build:
+    if: github.event_name != 'workflow_dispatch' || (inputs.package != 'lerobot-sm120' && !endsWith(inputs.package, '-sm120'))
     name: Build ${{ matrix.package }}
     runs-on: ubuntu-latest
     strategy:
@@ -482,7 +567,7 @@ jobs:
 
   build-fa2:
     name: Build fa2-seqused-runtime (${{ matrix.variant }})
-    if: github.event_name != 'workflow_dispatch' || github.event.inputs.mirror_only != 'true'
+    if: github.event_name != 'workflow_dispatch' || (github.event.inputs.mirror_only != 'true' && !endsWith(inputs.package, '-sm120'))
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -575,7 +660,7 @@ jobs:
     name: Mirror fa2-seqused-runtime for legacy kernels clients
     needs: build-fa2
     if: >-
-      always() &&
+      always() && !endsWith(inputs.package, '-sm120') &&
       (needs.build-fa2.result == 'success' ||
        (github.event_name == 'workflow_dispatch' && github.event.inputs.mirror_only == 'true'))
     runs-on: ubuntu-latest

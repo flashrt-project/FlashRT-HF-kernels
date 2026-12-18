@@ -1,0 +1,18 @@
+# Local source validation
+
+Tested the installed layout on RTX 5090, CPython 3.13, Linux x86-64,
+Torch 2.11 CXX11 and CUDA 13.0. Package source `f0a719dd5c74bab394c12d0ffaf1382216f6218c`.
+The extension contains 21 CUDA images and no PTX.
+The local builder ABI check, strong symbol and architecture checks passed.
+
+Across the four components, 16 package tests, 8 loader tests and 118
+integration tests passed. The host matched 169 signatures including the
+107-entry regression set. Cold and reloaded fixed-noise comparisons
+matched the native routes and calibration for all 48 cases. FP8 and
+NVFP4 matched bit for bit. BF16 matched in 2 of 8 cases and stayed
+within the native cold/reload delta in this run (maximum 0.0078125).
+An earlier run exceeded the native delta in one case. Limiting GEMM
+selection to a single candidate eliminated the differences in diagnostic
+runs. Production autotuning is unchanged.
+
+These results cover local builds. Hub artifact acceptance is pending.
