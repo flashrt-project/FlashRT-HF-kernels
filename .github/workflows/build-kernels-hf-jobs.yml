@@ -138,6 +138,10 @@ on:
         required: false
         default: ""
         type: string
+      sm120_gpu_reports:
+        description: "JSON array of local SM120 GPU preflight reports for the requested CUDA families"
+        required: false
+        type: string
       mirror_only:
         description: "Repair legacy vN/main aliases without starting an HF build job"
         required: false
@@ -174,10 +178,11 @@ jobs:
             python3 scripts/prebuild_check.py --package "$pkg"
           done
           python -m pip install --quiet --upgrade "huggingface_hub>=1.16.0"
-      - name: Compare locked builder matrices with public v1 artifacts
+      - name: Check local GPU reports and compare locked builder matrices with public v2 artifacts
         id: plan
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          SM120_GPU_REPORTS: ${{ inputs.sm120_gpu_reports }}
           TARGET: ${{ inputs.package }}
           VARIANTS: ${{ inputs.variants }}
           MODE: ${{ inputs.mirror_only && 'mirror' || 'build' }}
@@ -219,7 +224,7 @@ jobs:
           args=()
           for v in $VARIANTS; do args+=(--variant "$v"); done
           for pkg in $PACKAGES; do
-            python scripts/mirror_kernel_legacy_model.py --namespace flashrt --package "$pkg" --repo-root .
+            python scripts/mirror_kernel_legacy_model.py --only-version v2 --namespace flashrt --package "$pkg" --repo-root .
             python scripts/promote_kernel_main_alias.py --namespace flashrt --package "$pkg" --repo-root .
             python scripts/audit_hub_variant_matrix.py "$pkg" "${args[@]}"
           done
@@ -242,6 +247,7 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           BUILDER: ${{ needs.lerobot-sm120.outputs.builder }}
+          SM120_GPU_REPORTS: ${{ inputs.sm120_gpu_reports }}
           PAIRS: ${{ matrix.pairs }}
         run: |
           set -euo pipefail

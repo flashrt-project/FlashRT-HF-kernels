@@ -69,7 +69,7 @@ python scripts/check_sm120_release.py --output /tmp/sm120-plan.json
 ```
 
 The planner resolves each flake lock, checks sources and architecture,
-requires matching builder matrices and reads public kernel v1 metadata.
+requires matching builder matrices and reads public kernel v2 metadata.
 A locally built CLI from the locked fork can be supplied with
 `--local-builder /absolute/path/to/kernel-builder`. The planner has no
 submission or upload step. Review the source, local correctness and
@@ -81,6 +81,30 @@ performance gates before dispatch.
 | 2.12 | 13.0, 13.2 |
 | 2.13 | 13.0, 13.2 |
 
+### Local GPU gate for v2
+
+Use the pinned builder to compile all four packages from a clean package
+commit. Put each variant under `$components/<package>/build/<variant>`.
+Use the matching Torch CXX11 wheel and CUDA libraries on SM120. Run the
+following once per requested CUDA family, changing the output filename
+for each environment.
+
+```bash
+python scripts/sm120_gpu_preflight.py "$components" --output cu128.json
+jq -cs . cu128.json cu130.json
+```
+
+Supply the resulting JSON array as the manual dispatch input
+`sm120_gpu_reports`. No files are uploaded by the preflight.
+The reports are operator-provided test records, not signed attestations.
+They cover the library-selected FP8 path and fallback, autotuning,
+selected-row GEMMs, CUDA graph replay, both skinny families and fused
+NVFP4 GEMMs. The checks run on the local artifacts and record their
+digests. The free planning step and submission retry both reject missing
+or stale reports. A cu130 report cannot unlock cu132. Each CUDA family
+requires one report, which does not certify every Torch minor version.
+Run the full LeRobot comparison separately before promotion.
+
 Only an explicit manual selection of `lerobot-sm120` or one of its four
 packages in `build-kernels-hf-jobs.yml` can submit these builds. Leave
 `variants` empty for all applicable missing variants or pass exact
@@ -88,10 +112,10 @@ comma-separated IDs from the report for a targeted repair. The workflow
 groups missing pairs by CUDA family to share dependencies and serializes
 the groups. Existing compatible artifacts are retained. A stale rerun
 must start from the plan step. Review mismatched, retired or incomplete
-artifacts separately before changing existing v1 content.
+artifacts separately before changing existing v2 content.
 
 After the build, dispatch the same selection with `mirror_only=true` to
-sync the legacy model v1 and main aliases and audit coverage without
+sync the legacy model v2 and main aliases and audit coverage without
 starting HF Jobs. Use the full bundle and blank variants for the final
 coverage check. Validate each published build on its matching runtime.
 

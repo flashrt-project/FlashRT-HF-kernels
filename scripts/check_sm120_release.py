@@ -9,12 +9,15 @@ import subprocess
 import tomllib
 
 from huggingface_hub import HfApi, hf_hub_download
+from huggingface_hub.errors import RevisionNotFoundError
 from huggingface_hub.utils import build_hf_headers, get_session
 
 from audit_hub_variant_matrix import build_variants
 from resolve_kernel_builder_ref import resolve
 
-PACKAGES = tuple(f"flashrt-{part}-sm120" for part in ("core", "pi05", "groot-n17", "fa2"))
+from sm120_gpu_preflight import PACKAGES, VERSION, gate
+
+REVISION = f"v{VERSION}"
 BUNDLE = "lerobot-sm120"
 VARIANT = re.compile(r"torch\d+-cxx11-(cu\d+)-x86_64-linux")
 
@@ -32,8 +35,8 @@ def matrix(local_builder):
         root = Path(pkg)
         cfg = tomllib.loads((root / "build.toml").read_text())
         general = cfg["general"]
-        require(general["hub"]["repo-id"] == "flashrt/" + pkg and general["version"] == 1,
-                f"Unexpected v1 destination for {pkg}")
+        require(general["hub"]["repo-id"] == "flashrt/" + pkg and general["version"] == VERSION,
+                f"Unexpected v2 destination for {pkg}")
         arch = "12.0" if pkg == "flashrt-fa2-sm120" else "12.0a"
         require(general["cuda"] == {"minver": "12.8"}, f"Unexpected CUDA bounds: {pkg}")
         manifest = json.loads((root / "sources.json").read_text())
@@ -61,52 +64,27 @@ def matrix(local_builder):
     return builder, sorted(variants)
 
 
-def compatible_source(pkg, variant, sha):
-    """Permit documentation changes and the reviewed CUDA 12-only backport."""
-    def unchanged(*paths):
-        return subprocess.run(["git", "diff", "--quiet", sha, "--",
-                               *(f"{pkg}/{p}" for p in paths)], check=False).returncode == 0
+def compatible_source(pkg, sha):
+    """Only allow changes outside the build inputs since this artifact."""
+    return subprocess.run(["git", "diff", "--quiet", sha, "--", "scripts/sm120-triton.nix",
+                           *(f"{pkg}/{p}" for p in ("torch-ext", "flake.lock", "flake.nix",
+                                                    "csrc", "sources.json", "build.toml"))]).returncode == 0
 
-    if not unchanged("torch-ext", "flake.lock"):
-        return False
-    # The reviewed overlay changes only Triton 3.7 for Torch 2.12/2.13.
-    # Torch 2.11 uses Triton 3.6 in both the original and current flakes.
-    overlay = "scripts/sm120-triton.nix"
-    if not unchanged("flake.nix") or subprocess.run(
-        ["git", "diff", "--quiet", sha, "--", overlay], check=False
-    ).returncode:
-        if not (variant.startswith("torch211-") and sha in {
-            "db48fd370a0344b1079064af0b5c39760bbb1980",
-            "7c8b01b9ea12c7a5f103d1785c0d9cb4448488cd",
-        }):
-            return False
-        if hashlib.sha256((Path(pkg) / "flake.nix").read_bytes()).hexdigest() != (
-            "611721e0a76c4b1928ff44802f7e874eca0556f381715a10647053e7a2bdabca"
-        ):
-            return False
-        if hashlib.sha256(Path(overlay).read_bytes()).hexdigest() != (
-            "3bf98d898a136f7c6da868454a93a04747d6ab44198f71bc74c0f5c15896dbe2"
-        ):
-            return False
-    if unchanged("csrc", "build.toml"):
-        return True
-    if sha != "db48fd370a0344b1079064af0b5c39760bbb1980" or variant != "torch211-cxx11-cu130-x86_64-linux":
-        return False
-    old = subprocess.check_output(["git", "show", f"{sha}:{pkg}/build.toml"], text=True)
-    widened = old.replace('maxver = "13.0"\n', '').replace('minver = "13.0"', 'minver = "12.8"')
-    if tomllib.loads(widened) != tomllib.loads((Path(pkg) / "build.toml").read_text()):
-        return False
-    if pkg != "flashrt-core-sm120":
-        return unchanged("csrc")
-    # All files are verified against the manifest in matrix(). CUDA 13.0
-    # produced identical SASS for all 315 functions in the affected unit.
-    digest = hashlib.sha256((Path(pkg) / "sources.json").read_bytes()).hexdigest()
-    return digest == "c615af44b60523d7417f61eae5716befb0ef70d5352c7e71ac2d4b759c04a631"
+
+def revision_info(api, repo):
+    try:
+        return api.repo_info(repo, revision=REVISION, repo_type="kernel")
+    except RevisionNotFoundError:
+        # Only a missing version on an accessible public repository is a new release.
+        require(not api.repo_info(repo, repo_type="kernel").private, f"Expected public kernel: {repo}")
+        return None
 
 
 def inventory(api, pkg, builder, variants):
     repo = "flashrt/" + pkg
-    info = api.repo_info(repo, revision="v1", repo_type="kernel")
+    info = revision_info(api, repo)
+    if info is None:
+        return {"revision": None, "existing": {}}
     require(not info.private, f"Expected public kernel: {repo}")
     files = set(api.list_repo_files(repo, revision=info.sha, repo_type="kernel"))
     present = build_variants(files)
@@ -124,7 +102,7 @@ def inventory(api, pkg, builder, variants):
         source = provenance["kernel"]
         tool = provenance["kernel-builder"]
         arch = "12.0" if pkg == "flashrt-fa2-sm120" else "12.0a"
-        require(md["name"] == pkg and md["version"] == 1
+        require(md["name"] == pkg and md["version"] == VERSION
                 and md["backend"] == {"type": "cuda", "archs": [arch]}
                 and not source["dirty"] and not tool["dirty"]
                 and tool["sha"] == builder.split("/")[-1].split("#")[0]
@@ -136,7 +114,7 @@ def inventory(api, pkg, builder, variants):
                 and {f for f in entries if f.endswith(".so")} == {md["id"] + ".abi3.so"}
                 and md["id"] + ".abi3.so" in md["digest"]["files"],
                 f"Review incomplete variant: {repo}/{variant}")
-        require(compatible_source(pkg, variant, source["sha"]), f"Review source drift: {repo}/{variant}")
+        require(compatible_source(pkg, source["sha"]), f"Review source drift: {repo}/{variant}")
         sources[variant] = source["sha"]
     return {"revision": info.sha, "existing": sources}
 
@@ -190,7 +168,10 @@ def check_batch(api, pairs):
     require(packages, "Empty build request")
     check_access(api, packages, True)
     for pkg, variants in packages.items():
-        files = api.list_repo_files("flashrt/" + pkg, revision="v1", repo_type="kernel")
+        info = revision_info(api, "flashrt/" + pkg)
+        if info is None:
+            continue
+        files = api.list_repo_files("flashrt/" + pkg, revision=info.sha, repo_type="kernel")
         present = {f.split("/")[1] for f in files if f.startswith("build/") and f.count("/") >= 2}
         require(not present.intersection(variants), f"Stale plan for {pkg}. Recompute missing variants.")
 
@@ -205,6 +186,7 @@ def main():
     parser.add_argument("--mode", choices=("plan", "build", "mirror"), default="plan")
     args = parser.parse_args()
     if args.check_batch is not None:
+        gate(VARIANT.fullmatch(p.split(":")[1]).group(1) for p in args.check_batch.split())
         check_batch(HfApi(token=os.environ["HF_TOKEN"]), args.check_batch)
         return
     require(not args.local_builder or args.mode == "plan", "CI must resolve the locked builder")
@@ -222,6 +204,8 @@ def main():
         return
     if args.mode == "mirror":
         require(not batches, "Cannot mirror missing variants")
+    if args.mode == "build" and batches:
+        gate(batch["cuda"] for batch in batches)
     check_access(api, packages, args.mode == "build" and bool(batches))
     with open(os.environ["GITHUB_OUTPUT"], "a") as out:
         print("builder=" + builder, file=out)

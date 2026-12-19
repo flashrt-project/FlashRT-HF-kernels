@@ -184,11 +184,13 @@ def mirror_branch(api: HfApi, repo_id: str, branch: str, token: str) -> None:
         )
 
 
-def mirror_package(api: HfApi, namespace: str, package: str, token: str) -> tuple[str, list[str]]:
+def mirror_package(api: HfApi, namespace: str, package: str, token: str, only: str | None = None) -> tuple[str, list[str]]:
     repo_id = f"{namespace}/{package}"
     versions = get_version_branches(api, repo_id, token)
+    if only:
+        versions = [v for v in versions if v == only]
     if not versions:
-        raise RuntimeError(f"{repo_id} has no Kernel Hub vN branches to mirror")
+        raise RuntimeError(f"{repo_id} has no matching Kernel Hub version to mirror")
 
     ensure_model_repo(api, repo_id, token)
     for branch in versions:
@@ -200,6 +202,7 @@ def mirror_package(api: HfApi, namespace: str, package: str, token: str) -> tupl
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--only-version", help="Limit mirroring and verification to this version branch")
     parser.add_argument("--namespace", default="flashrt")
     parser.add_argument("--package", default="all")
     parser.add_argument("--repo-root", default=".")
@@ -231,13 +234,15 @@ def main() -> None:
             repo_id = f"{args.namespace}/{package}"
             if args.verify_only:
                 versions = get_version_branches(api, repo_id, token)
+                if args.only_version:
+                    versions = [v for v in versions if v == args.only_version]
                 if not versions:
                     raise RuntimeError(f"{repo_id} has no Kernel Hub vN branches")
                 for branch in versions:
                     verify_branch(api, repo_id, branch, token)
                 print(f"OK {repo_id}: verified {', '.join(versions)}")
             else:
-                repo_id, versions = mirror_package(api, args.namespace, package, token)
+                repo_id, versions = mirror_package(api, args.namespace, package, token, args.only_version)
                 print(f"OK {repo_id}: mirrored {', '.join(versions)}")
         except Exception as exc:  # noqa: BLE001 - CI summary should include every package failure.
             failures.append((package, f"{type(exc).__name__}: {exc}"))
