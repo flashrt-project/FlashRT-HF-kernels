@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 
 from resolve_kernel_builder_ref import resolve
 
@@ -204,7 +205,25 @@ def fused(torch, core, pi, stream):
 
 
 
-def run(root):
+def check_batch_api(native_root, parts, kn):
+    # Use the pipeline's own requirements. An incomplete native build otherwise
+    # silently takes the row path, making a provider comparison meaningless.
+    sys.path.insert(0, str(native_root))
+    from flash_rt import flash_rt_fa2 as fa2, flash_rt_kernels as core
+    from flash_rt.models.pi05.pipeline_rtx_fp8_batch import missing_entries
+
+    for mod in (core, fa2):
+        require(Path(mod.__file__).resolve().parent == native_root / "flash_rt", "Wrong native baseline")
+    missing = missing_entries(core, fa2)
+    require(not missing, f"Native pi05 batch entries missing: {missing}. Check PERIODIC_STYLE_NORMS and PI05_FUSED_BF16")
+    require(bool(core.fp8_kn_available()) == kn, "Native and packaged cuBLASLt probes disagree")
+    from types import SimpleNamespace
+    view = SimpleNamespace(**(vars(parts["core"]) | vars(parts["pi05"])))
+    missing = missing_entries(view, parts["fa2"])
+    require(not missing, f"Packaged pi05 batch entries missing: {missing}")
+
+
+def run(root, native_root):
     import torch
     import kernels
 
@@ -237,6 +256,7 @@ def run(root):
         artifacts[pkg] = digest(artifact)
     core = parts["core"]
     kn = bool(core.fp8_kn_available())
+    check_batch_api(native_root, parts, kn)
     torch.manual_seed(120)
     stream = torch.cuda.Stream()
     with torch.cuda.stream(stream):
@@ -252,8 +272,9 @@ def run(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("components", type=Path)
+    parser.add_argument("--native-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    result = run(args.components.resolve())
+    result = run(args.components.resolve(), args.native_root.resolve())
     args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
     print(result)

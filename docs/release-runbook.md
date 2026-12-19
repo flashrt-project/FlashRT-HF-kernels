@@ -85,12 +85,17 @@ performance gates before dispatch.
 
 Use the pinned builder to compile all four packages from a clean package
 commit. Put each variant under `$components/<package>/build/<variant>`.
-Use the matching Torch CXX11 wheel and CUDA libraries on SM120. Run the
+Build the reference pair from FlashRT 9584e6de for SM120 with the same
+toolkit. Enable `FLASHRT_ENABLE_PERIODIC_STYLE_NORMS` and
+`FLASHRT_ENABLE_PI05_FUSED_BF16` alongside PI05 skinny and NVFP4.
+Without the periodic norms, pi05 FP8 auto silently uses rows. The
+preflight checks both providers against the pipeline's own batch entry
+list. Use the matching Torch CXX11 wheel and CUDA libraries. Run the
 following once per requested CUDA family, changing the output filename
 for each environment.
 
 ```bash
-python scripts/sm120_gpu_preflight.py "$components" --output cu128.json
+python scripts/sm120_gpu_preflight.py "$components" --native-root "$flashrt" --output cu128.json
 jq -cs . cu128.json cu130.json
 ```
 
