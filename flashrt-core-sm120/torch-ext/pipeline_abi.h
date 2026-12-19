@@ -17,6 +17,7 @@
 
 namespace pipeline_abi {
 struct python_error {};
+struct signature_error : std::invalid_argument { using std::invalid_argument::invalid_argument; };
 struct value_error : std::invalid_argument { using std::invalid_argument::invalid_argument; };
 inline PyObject* checked(PyObject* x) {
     if (!x) throw python_error{};
@@ -169,7 +170,7 @@ struct entry {
         try {
             std::array<PyObject*,128> values{};
             auto n=static_cast<size_t>(PyTuple_Size(args));
-            if (n>e->params.size()) throw std::invalid_argument("too many arguments");
+            if (n>e->params.size()) throw signature_error("too many arguments");
             for (size_t i=0;i<n;i++) values[i]=checked(PyTuple_GetItem(args,i));
             Py_ssize_t remaining=kwargs?PyDict_Size(kwargs):0;
             for (size_t i=n;i<e->params.size();i++) {
@@ -178,13 +179,13 @@ struct entry {
                     values[i]=PyDict_GetItemString(kwargs,a.name.c_str());
                 if (values[i]) --remaining;
                 else if (a.fallback) values[i]=a.fallback->p;
-                else throw std::invalid_argument("missing argument: "+a.name);
+                else throw signature_error("missing argument: "+a.name);
             }
-            if (remaining) throw std::invalid_argument("unknown or duplicate keyword");
+            if (remaining) throw signature_error("unknown or duplicate keyword");
             return e->call(values.data());
         } catch (python_error&) { return nullptr; }
-          catch (const value_error& ex) { PyErr_SetString(PyExc_ValueError,ex.what()); }
-          catch (const std::invalid_argument& ex) { PyErr_SetString(PyExc_TypeError,ex.what()); }
+          catch (const signature_error& ex) { PyErr_SetString(PyExc_TypeError,ex.what()); }
+          catch (const std::invalid_argument& ex) { PyErr_SetString(PyExc_ValueError,ex.what()); }
           catch (const std::exception& ex) { PyErr_SetString(PyExc_RuntimeError,ex.what()); }
           catch (...) { PyErr_SetString(PyExc_RuntimeError,"native pipeline failure"); }
         return nullptr;

@@ -95,3 +95,14 @@ def test_skinny_large_tile_replay(cfg, pdl, bf16):
         run(ref, 32, m)
         assert torch.isfinite(out).all() and torch.count_nonzero(out)
         assert torch.equal(out, ref)
+
+
+def test_gemm_kind_shape_and_signature_errors():
+    runner = runtime._load_component().GemmRunner()
+    for query in (runner.at_config, runner.at_runs, runner.at_match):
+        with pytest.raises(ValueError, match="unknown kind"):
+            query("int8_nn", 16, 16, 16, 16)
+        with pytest.raises(TypeError):
+            query("bf16_nn", 16)
+    with pytest.raises(ValueError, match="positive"):
+        runner.at_runs("bf16_nn", 0, 16, 16, 16)
