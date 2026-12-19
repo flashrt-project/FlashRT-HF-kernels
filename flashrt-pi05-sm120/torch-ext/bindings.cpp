@@ -142,8 +142,12 @@ void bind_flash_rt_kernels(py::module& m) {
         return major == 12;
     });
 
+    m.def("pi05_dec_skinny_config_count", []() { return flash_rt::pi05_dec_skinny::config_count(); });
     m.def("pi05_dec_skinny_config_k_chunk", [](int cfg) { return flash_rt::pi05_dec_skinny::config_k_chunk(cfg); },
           py::arg("cfg"));
+    m.def("pi05_dec_skinny_config_supports", [](int cfg, int N, int K) {
+        return flash_rt::pi05_dec_skinny::config_supports(cfg, N, K);
+    }, py::arg("cfg"), py::arg("N"), py::arg("K"));
 
     m.def("pi05_dec_skinny_gemm", [](uintptr_t A, uintptr_t W, uintptr_t partials,
                                 int M, int N, int K, int cfg, bool pdl, uintptr_t stream) {

@@ -4,7 +4,7 @@ from types import ModuleType
 from . import _ops
 from ._ops import ops
 
-_COMPONENT = ("be016d480e25bf228d43f50a2729ecabf28c055f", 1, "groot_n17")
+_COMPONENT = ("9584e6de17791ab9d07569646246c1ddb35d1a47", 2, "groot_n17")
 __all__ = []
 
 

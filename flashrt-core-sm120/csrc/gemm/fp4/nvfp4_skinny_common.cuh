@@ -188,21 +188,32 @@ __device__ __forceinline__ uint32_t pack_bf2(float a, float b) {
     return *reinterpret_cast<const uint32_t*>(&v);
 }
 
-// Host-side launch with the programmatic-stream-serialization attribute.
-#if CUDART_VERSION < 13000
-template <int DynamicBytes = 0, typename... Args>
-#else
+// launch_ex with `smem` bytes of dynamic shared memory (the kernel's
+// attribute for more than 48 KiB is the caller's).
 template <typename... Args>
-#endif
+inline int launch_ex_smem(const void* fn, dim3 grid, dim3 block, size_t smem, cudaStream_t stream, bool pdl,
+                          Args... args) {
+    cudaLaunchConfig_t cfg = {};
+    cfg.gridDim = grid;
+    cfg.blockDim = block;
+    cfg.dynamicSmemBytes = smem;
+    cfg.stream = stream;
+    cudaLaunchAttribute attr[1];
+    attr[0].id = cudaLaunchAttributeProgrammaticStreamSerialization;
+    attr[0].val.programmaticStreamSerializationAllowed = 1;
+    cfg.attrs = attr;
+    cfg.numAttrs = pdl ? 1 : 0;
+    void* pargs[] = {(void*)&args...};
+    return static_cast<int>(cudaLaunchKernelExC(&cfg, fn, pargs));
+}
+
+// Host-side launch with the programmatic-stream-serialization attribute.
+template <typename... Args>
 inline int launch_ex(const void* fn, dim3 grid, dim3 block, cudaStream_t stream, bool pdl, Args... args) {
     cudaLaunchConfig_t cfg = {};
     cfg.gridDim = grid;
     cfg.blockDim = block;
-#if CUDART_VERSION < 13000
-    cfg.dynamicSmemBytes = DynamicBytes;
-#else
     cfg.dynamicSmemBytes = 0;
-#endif
     cfg.stream = stream;
     cudaLaunchAttribute attr[1];
     attr[0].id = cudaLaunchAttributeProgrammaticStreamSerialization;
