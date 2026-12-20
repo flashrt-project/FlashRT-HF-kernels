@@ -5,7 +5,7 @@
   "csrc/gemm/fp4/cutlass_nvfp4_gemm_glu_fp4out_sm120.cuh": "2529d636d2a02cac91245dc11627b269ab86c5aa32022471bb082823d10cbd45",
   "csrc/gemm/fp4/nvfp4_skinny_common.cuh": "d7659276c921d138b20e508026972f8cc3bc8dff2428c71cd0976f631e9e4500",
   "csrc/gemm/fp4/sm120_gelu_mul_blockscale_visitor.hpp": "404f17c3786fdd46435ce3af6296c75ab2003da63e5a3e7954fd983bc316fc5b",
-  "csrc/gemm/gemm_runner.h": "e6f36293621a70b4450760b6530e806d3e9e1cad2d26fbad259e03082fa62255",
+  "csrc/gemm/gemm_runner.h": "e56137eebd1f83d48bb023ad5978a69d43ba7d2ddb0e60681129c4037dce0455",
   "csrc/kernels/activation.cuh": "e9f5fd24d03bb404dba8be2a00c44bd35cca239e79047a12b7ae096a74666949",
   "csrc/kernels/ada_norm_periodic_style.cu": "fbe15df53e5411c0a1807f348b6b4fd2b857f65fbc6ec25d935d47cbcb661a38",
   "csrc/kernels/ada_norm_periodic_style.cuh": "a73078f27b2a520ad8625da184c2f3d0cc7f6247830896ceee81d680f9d83929",

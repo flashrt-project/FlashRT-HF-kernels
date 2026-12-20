@@ -228,6 +228,14 @@ void bind_flash_rt_kernels(py::module& m) {
                                      select_rows, to_stream(stream));
         }, py::arg("A"), py::arg("B"), py::arg("D"), py::arg("M"), py::arg("N"), py::arg("K"),
            py::arg("act_descale"), py::arg("w_descale"), py::arg("select_rows"), py::arg("stream") = 0)
+        .def("fp8_nn_dev_at", [](GemmRunner& self, uintptr_t A, uintptr_t B, uintptr_t D,
+                                 int M, int N, int K, uintptr_t d_scale_a, uintptr_t d_scale_b,
+                                 int select_rows, uintptr_t stream) {
+            self.fp8_nn_dev_at(to_ptr(A), to_ptr(B), to_ptr(D), M, N, K,
+                               reinterpret_cast<float*>(d_scale_a), reinterpret_cast<float*>(d_scale_b),
+                               select_rows, to_stream(stream));
+        }, py::arg("A"), py::arg("B"), py::arg("D"), py::arg("M"), py::arg("N"), py::arg("K"),
+           py::arg("d_scale_a"), py::arg("d_scale_b"), py::arg("select_rows"), py::arg("stream") = 0)
         .def("fp8_nt_dev_fp16_at", [](GemmRunner& self, uintptr_t A, uintptr_t B, uintptr_t D,
                                       int M, int N, int K, uintptr_t d_scale_a, uintptr_t d_scale_b,
                                       int select_rows, uintptr_t stream) {
@@ -240,7 +248,8 @@ void bind_flash_rt_kernels(py::module& m) {
             static const std::map<std::string, int> kinds{
                 {"fp16_nn", GemmRunner::AT_FP16_NN}, {"bf16_nn", GemmRunner::AT_BF16_NN},
                 {"fp8_nt_dev", GemmRunner::AT_FP8_NT_DEV}, {"fp8_descale_fp16", GemmRunner::AT_FP8_DESCALE_FP16},
-                {"fp8_nt_dev_fp16", GemmRunner::AT_FP8_NT_DEV_FP16}};
+                {"fp8_nt_dev_fp16", GemmRunner::AT_FP8_NT_DEV_FP16},
+                {"fp8_nn_dev", GemmRunner::AT_FP8_NN_DEV}};
             const auto k = kinds.find(kind);
             if (k == kinds.end()) throw std::invalid_argument("at_config: unknown kind " + kind);
             const GemmRunner::AlgoConfig c = self.at_config(k->second, M, N, K, select_rows);
@@ -259,7 +268,8 @@ void bind_flash_rt_kernels(py::module& m) {
             static const std::map<std::string, int> kinds{
                 {"fp16_nn", GemmRunner::AT_FP16_NN}, {"bf16_nn", GemmRunner::AT_BF16_NN},
                 {"fp8_nt_dev", GemmRunner::AT_FP8_NT_DEV}, {"fp8_descale_fp16", GemmRunner::AT_FP8_DESCALE_FP16},
-                {"fp8_nt_dev_fp16", GemmRunner::AT_FP8_NT_DEV_FP16}};
+                {"fp8_nt_dev_fp16", GemmRunner::AT_FP8_NT_DEV_FP16},
+                {"fp8_nn_dev", GemmRunner::AT_FP8_NN_DEV}};
             const auto k = kinds.find(kind);
             if (k == kinds.end()) throw std::invalid_argument("at_runs: unknown kind " + kind);
             return self.at_runs(k->second, M, N, K, select_rows);
@@ -268,7 +278,8 @@ void bind_flash_rt_kernels(py::module& m) {
             static const std::map<std::string, int> kinds{
                 {"fp16_nn", GemmRunner::AT_FP16_NN}, {"bf16_nn", GemmRunner::AT_BF16_NN},
                 {"fp8_nt_dev", GemmRunner::AT_FP8_NT_DEV}, {"fp8_descale_fp16", GemmRunner::AT_FP8_DESCALE_FP16},
-                {"fp8_nt_dev_fp16", GemmRunner::AT_FP8_NT_DEV_FP16}};
+                {"fp8_nt_dev_fp16", GemmRunner::AT_FP8_NT_DEV_FP16},
+                {"fp8_nn_dev", GemmRunner::AT_FP8_NN_DEV}};
             const auto k = kinds.find(kind);
             if (k == kinds.end()) throw std::invalid_argument("at_match: unknown kind " + kind);
             const GemmRunner::MatchReport r = self.at_match(k->second, M, N, K, select_rows);

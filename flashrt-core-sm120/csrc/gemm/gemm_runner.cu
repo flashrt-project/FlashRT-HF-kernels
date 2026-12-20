@@ -1991,16 +1991,17 @@ GemmRunner::CachedGemm& GemmRunner::descale_fp16_cached(int M, int N, int K) {
                                                       &workspace_size_, sizeof(workspace_size_)));
     cublasLtMatmulHeuristicResult_t result;
     int ret = 0;
-    CUBLAS_CHECK(cublasLtMatmulAlgoGetHeuristic(handle_, entry.matmul_desc, entry.A_desc, entry.B_desc,
-                                                entry.D_desc, entry.D_desc, pref, 1, &result, &ret));
+    const cublasStatus_t status = cublasLtMatmulAlgoGetHeuristic(handle_, entry.matmul_desc, entry.A_desc,
+        entry.B_desc, entry.D_desc, entry.D_desc, pref, 1, &result, &ret);
     cublasLtMatmulPreferenceDestroy(pref);
-    if (ret == 0) {
+    if (status != CUBLAS_STATUS_SUCCESS || ret == 0) {
         cublasLtMatrixLayoutDestroy(entry.A_desc);
         cublasLtMatrixLayoutDestroy(entry.B_desc);
         cublasLtMatrixLayoutDestroy(entry.D_desc);
         cublasLtMatmulDescDestroy(entry.matmul_desc);
         throw std::runtime_error("cuBLASLt: no algorithm for fp8_descale_fp16 " + std::to_string(M) + "x"
-                                 + std::to_string(N) + "x" + std::to_string(K));
+                                 + std::to_string(N) + "x" + std::to_string(K) + " (status "
+                                 + std::to_string(static_cast<int>(status)) + ")");
     }
     entry.algo = result.algo;
     return gemm_cache_.emplace(key, entry).first->second;
@@ -2013,6 +2014,7 @@ GemmRunner::CachedGemm& GemmRunner::plain_cached(int kind, int M, int N, int K) 
         case AT_FP8_NT_DEV: return get_or_create_cached(FP8_NT_DEV, M, N, K);
         case AT_FP8_DESCALE_FP16: return descale_fp16_cached(M, N, K);
         case AT_FP8_NT_DEV_FP16: return nt_fp16_cached(M, N, K);
+        case AT_FP8_NN_DEV: return get_or_create_cached(FP8_NN_DEV, M, N, K);
         default: break;
     }
     throw std::invalid_argument("GemmRunner: unknown product kind " + std::to_string(kind));
@@ -2098,10 +2100,23 @@ void GemmRunner::fp8_nt_dev_fp16_at(void* A, void* B, void* D, int M, int N, int
         &beta, D, e.D_desc, D, e.D_desc, &algo, workspace_, workspace_size_, stream));
 }
 
+void GemmRunner::fp8_nn_dev_at(void* A, void* B, void* D, int M, int N, int K,
+                               float* d_scale_a, float* d_scale_b, int select_rows, cudaStream_t stream) {
+    auto& e = get_or_create_at(AT_FP8_NN_DEV, M, N, K, select_rows);
+    const cublasLtMatmulAlgo_t& algo = at_algo(AT_FP8_NN_DEV, M, N, K, select_rows, stream);
+    CUBLAS_CHECK(cublasLtMatmulDescSetAttribute(e.matmul_desc,
+        CUBLASLT_MATMUL_DESC_A_SCALE_POINTER, &d_scale_a, sizeof(d_scale_a)));
+    CUBLAS_CHECK(cublasLtMatmulDescSetAttribute(e.matmul_desc,
+        CUBLASLT_MATMUL_DESC_B_SCALE_POINTER, &d_scale_b, sizeof(d_scale_b)));
+    float alpha = 1.0f, beta = 0.0f;
+    CUBLAS_CHECK(cublasLtMatmul(handle_, e.matmul_desc, &alpha, A, e.A_desc, B, e.B_desc,
+        &beta, D, e.D_desc, D, e.D_desc, &algo, workspace_, workspace_size_, stream));
+}
+
 bool GemmRunner::at_runs(int kind, int M, int N, int K, int select_rows) {
     const std::array<int, 5> key{kind, M, N, K, select_rows};
     if (at_cache_.count(key)) return true;
-    if (kind < AT_FP16_NN || kind > AT_FP8_NT_DEV_FP16 || M <= 0 || N <= 0 || K <= 0 || select_rows <= 0) {
+    if (kind < AT_FP16_NN || kind > AT_FP8_NN_DEV || M <= 0 || N <= 0 || K <= 0 || select_rows <= 0) {
         throw std::invalid_argument("GemmRunner at_runs: a kind and positive M, N, K, select_rows are required");
     }
     const cublasLtMatmulAlgo_t algo = plain_cached(kind, select_rows, N, K).algo;
@@ -2190,7 +2205,8 @@ GemmRunner::MatchReport GemmRunner::at_match(int kind, int M, int N, int K, int 
     if (done != at_report_.end()) return done->second;
     CachedGemm& entry = get_or_create_at(kind, M, N, K, select_rows);
     const AlgoConfig selected = match_read_config(entry.algo);
-    const bool fp8 = kind == AT_FP8_NT_DEV || kind == AT_FP8_DESCALE_FP16 || kind == AT_FP8_NT_DEV_FP16;
+    const bool fp8 = kind == AT_FP8_NT_DEV || kind == AT_FP8_DESCALE_FP16 || kind == AT_FP8_NT_DEV_FP16
+                     || kind == AT_FP8_NN_DEV;
     const int in_type = kind == AT_BF16_NN ? 0 : (kind == AT_FP16_NN ? 1 : 2);
     const size_t in_bytes = fp8 ? 1 : 2;
     // the operands in the order the descriptors take them (fp8_descale_fp16
@@ -2272,7 +2288,8 @@ GemmRunner::MatchReport GemmRunner::at_match(int kind, int M, int N, int K, int 
         // every tile, stage count and swizzle of the selected algorithm's family
         {
             const cudaDataType_t in = kind == AT_BF16_NN ? CUDA_R_16BF : (kind == AT_FP16_NN ? CUDA_R_16F : CUDA_R_8F_E4M3);
-            const cudaDataType_t o = (kind == AT_BF16_NN || kind == AT_FP8_NT_DEV) ? CUDA_R_16BF : CUDA_R_16F;
+            const cudaDataType_t o = (kind == AT_BF16_NN || kind == AT_FP8_NT_DEV || kind == AT_FP8_NN_DEV)
+                                         ? CUDA_R_16BF : CUDA_R_16F;
             cublasLtMatmulAlgo_t family;
             if (cublasLtMatmulAlgoInit(handle_, CUBLAS_COMPUTE_32F, CUDA_R_32F, in, in, o, o, selected.id,
                                        &family) == CUBLAS_STATUS_SUCCESS) {

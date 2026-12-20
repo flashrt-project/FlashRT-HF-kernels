@@ -98,8 +98,11 @@ public:
     // ranked algorithm splits, its default with the split removed. The
     // library's default follows the shape and may split K for some row
     // counts, which sums an output's terms in another order; this entry
-    // keeps one order whatever the row count. Throws when the library has
-    // no such algorithm for the shape.
+    // keeps one order whatever the row count where the library's unsplit
+    // algorithms for the shape agree (SM90: one family for every row count).
+    // On SM80 the first-ranked unsplit algorithm changes family with the row
+    // count and the families do not sum in one order: use bf16_nn_selected
+    // there. Throws when the library has no such algorithm for the shape.
     void bf16_nn_unsplit(void* A, void* B, void* D,
                          int M, int N, int K,
                          cudaStream_t stream = 0);
@@ -141,7 +144,7 @@ public:
     };
     MatchReport bf16_nn_match(int M, int N, int K, int ldb, int ldd, int select_rows);
 
-    // fp16_nn, bf16_nn, fp8_nt_dev, fp8_descale_fp16 and fp8_nt_dev_fp16 on M rows with the
+    // fp16_nn, bf16_nn, fp8_nt_dev, fp8_descale_fp16, fp8_nt_dev_fp16 and fp8_nn_dev on M rows with the
     // algorithm the plain entry runs for `select_rows` rows of the same
     // operands: the one this runner has cached for that shape (the
     // library's first-ranked, or the autotuned one where the shape was
@@ -163,11 +166,14 @@ public:
     void fp8_nt_dev_fp16_at(void* A, void* B, void* D, int M, int N, int K,
                             float* d_scale_a, float* d_scale_b, int select_rows,
                             cudaStream_t stream = 0);
+    void fp8_nn_dev_at(void* A, void* B, void* D, int M, int N, int K,
+                       float* d_scale_a, float* d_scale_b, int select_rows,
+                       cudaStream_t stream = 0);
     // The kinds of the *_at entries, and the configuration of the algorithm
     // an entry selects (it runs that one or, once matched, another with its
     // output bits; at_match reports which).
     enum AtKind { AT_FP16_NN = 0, AT_BF16_NN = 1, AT_FP8_NT_DEV = 2, AT_FP8_DESCALE_FP16 = 3,
-                  AT_FP8_NT_DEV_FP16 = 4 };
+                  AT_FP8_NT_DEV_FP16 = 4, AT_FP8_NN_DEV = 5 };
     AlgoConfig at_config(int kind, int M, int N, int K, int select_rows);
     // Whether that algorithm runs M rows (an algorithm the library picks for
     // a row or two may not).
@@ -258,19 +264,6 @@ public:
                     float* d_scale_a, float* d_scale_b,
                     cudaStream_t stream = 0);
 
-    // fp8_nt_dev with an FP16 output: D_fp16 = A_fp8(M,K) @ B_fp8(N,K)^T,
-    // device scale pointers. The weight is stored (N,K): the operand order
-    // cuBLASLt has FP8 kernels for on every GPU and library version (cuBLAS
-    // 12 on sm_120 has none for a (K,N) weight; fp8_descale_fp16 takes one).
-    void fp8_nt_dev_fp16(void* A, void* B, void* D,
-                         int M, int N, int K,
-                         float* d_scale_a, float* d_scale_b,
-                         cudaStream_t stream = 0);
-    // Whether the loaded cuBLASLt has FP8 kernels for a (K,N) weight on the
-    // current device (fp8_nn_dev, fp8_descale_fp16), asked of its heuristic
-    // at one shape (128 x 4096 x 4096): cuBLAS 12 has none on sm_120.
-    static bool fp8_kn_available();
-
     // FP8 with host alpha + BIAS epilogue: D = alpha * A_fp8 @ B_fp8 + bias
     // Matches pi05 gmm_fp8_kn_bias: host scalar alpha, per-GEMM bias vector
     void fp8_nn_bias(void* A, void* B, void* D, void* bias,
@@ -305,6 +298,19 @@ public:
                            int M, int N, int K,
                            float* act_descale, float* w_descale,
                            cudaStream_t stream = 0);
+
+    // fp8_nt_dev with an FP16 output: D_fp16 = A_fp8(M,K) @ B_fp8(N,K)^T,
+    // device scale pointers. The weight is stored (N,K): the operand order
+    // cuBLASLt has FP8 kernels for on every GPU and library version (cuBLAS
+    // 12 on sm_120 has none for a (K,N) weight; fp8_descale_fp16 takes one).
+    void fp8_nt_dev_fp16(void* A, void* B, void* D,
+                         int M, int N, int K,
+                         float* d_scale_a, float* d_scale_b,
+                         cudaStream_t stream = 0);
+    // Whether the loaded cuBLASLt has FP8 kernels for a (K,N) weight on the
+    // current device (fp8_nn_dev, fp8_descale_fp16), asked of its heuristic
+    // at one shape (128 x 4096 x 4096): cuBLAS 12 has none on sm_120.
+    static bool fp8_kn_available();
 
 #ifdef ENABLE_NVFP4
     // NVFP4 block-scaled: D_bf16 = A_fp4(M,K) @ B_fp4(K,N) with per-16-block UE4M3 scales

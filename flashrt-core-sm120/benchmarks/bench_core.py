@@ -35,7 +35,7 @@ def main():
     args = parser.parse_args()
     if args.hub:
         from kernels import get_kernel
-        provider = get_kernel("flashrt/flashrt-core-sm120", version=2, trust_remote_code=True)
+        provider = get_kernel("flashrt/flashrt-core-sm120", version=3, trust_remote_code=True)
     else:
         import flashrt_core_sm120 as provider
     torch.manual_seed(1234)
