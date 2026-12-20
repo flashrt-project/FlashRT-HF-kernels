@@ -1,4 +1,4 @@
-"""Exercise SM120 v2 components before billing. Run once per CUDA family."""
+"""Exercise SM120 v3 components before billing. Run once per CUDA family."""
 import argparse
 import hashlib
 import json
@@ -10,10 +10,10 @@ import sys
 
 from resolve_kernel_builder_ref import resolve
 
-SOURCE = "9584e6de17791ab9d07569646246c1ddb35d1a47"
+SOURCE = "c09c7dd5a8a39d22fa7b9fa8626343aa5c5f8a35"
 ROLES = ("core", "pi05", "groot_n17", "fa2")
 PACKAGES = tuple("flashrt-" + role.replace("_", "-") + "-sm120" for role in ROLES)
-VERSION = 2
+VERSION = 3
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -47,7 +47,7 @@ def kinds(kn):
 
 def checks(kn):
     tuning = ["autotune_" + n for n in kinds(kn) if n not in ("fp8_nt_dev_fp16", "fp8_descale_fp16")]
-    return (kinds(kn) + tuning + [n + "_at" for n in kinds(kn) if not n.startswith("fp8_nn")]
+    return (kinds(kn) + tuning + [n + "_at" for n in kinds(kn) if n != "fp8_nn_dev_fp16"]
             + ["nvfp4_skinny_gemm", "nvfp4_skinny_gemm_bf16_act",
                "pi05_dec_skinny_gemm", "pi05_dec_skinny_gemm_bf16_act",
                "pi05_dec_skinny_wide_gemm", "pi05_dec_skinny_wide_gemm_bf16_act",
@@ -101,7 +101,7 @@ def gemms(torch, core, kn, stream):
             torch.cuda.synchronize()
             completed.append(tune)
         for at in (False, True):
-            if at and kind.startswith("fp8_nn"):
+            if at and kind == "fp8_nn_dev_fp16":
                 continue
             name = kind + ("_at" if at else "")
             if at:
@@ -210,7 +210,7 @@ def check_batch_api(native_root, parts, kn):
     # silently takes the row path, making a provider comparison meaningless.
     sys.path.insert(0, str(native_root))
     from flash_rt import flash_rt_fa2 as fa2, flash_rt_kernels as core
-    from flash_rt.models.pi05.pipeline_rtx_fp8_batch import missing_entries
+    from flash_rt.hosts.lerobot._pi05_batch import missing_entries
 
     for mod in (core, fa2):
         require(Path(mod.__file__).resolve().parent == native_root / "flash_rt", "Wrong native baseline")
@@ -221,6 +221,9 @@ def check_batch_api(native_root, parts, kn):
     view = SimpleNamespace(**(vars(parts["core"]) | vars(parts["pi05"])))
     missing = missing_entries(view, parts["fa2"])
     require(not missing, f"Packaged pi05 batch entries missing: {missing}")
+    for role, entry in (("groot_n17", "nvfp4_skinny_partials_attention_batched"), ("fa2", "fwd_fp16_seqused")):
+        require(callable(getattr(parts[role], entry, None)), f"Missing {role}.{entry}")
+        require(callable(getattr(fa2 if role == "fa2" else core, entry, None)), f"Missing native {entry}")
 
 
 def run(root, native_root):

@@ -69,7 +69,7 @@ python scripts/check_sm120_release.py --output /tmp/sm120-plan.json
 ```
 
 The planner resolves each flake lock, checks sources and architecture,
-requires matching builder matrices and reads public kernel v2 metadata.
+requires matching builder matrices and reads public kernel v3 metadata.
 A locally built CLI from the locked fork can be supplied with
 `--local-builder /absolute/path/to/kernel-builder`. The planner has no
 submission or upload step. Review the source, local correctness and
@@ -81,11 +81,11 @@ performance gates before dispatch.
 | 2.12 | 13.0, 13.2 |
 | 2.13 | 13.0, 13.2 |
 
-### Local GPU gate for v2
+### Local GPU gate for v3
 
 Use the pinned builder to compile all four packages from a clean package
 commit. Put each variant under `$components/<package>/build/<variant>`.
-Build the reference pair from FlashRT 9584e6de for SM120 with the same
+Build the reference pair from FlashRT c09c7dd5 for SM120 with the same
 toolkit. Enable `FLASHRT_ENABLE_PERIODIC_STYLE_NORMS` and
 `FLASHRT_ENABLE_PI05_FUSED_BF16` alongside PI05 skinny and NVFP4.
 Without the periodic norms, pi05 FP8 auto silently uses rows. The
@@ -117,10 +117,10 @@ comma-separated IDs from the report for a targeted repair. The workflow
 groups missing pairs by CUDA family to share dependencies and serializes
 the groups. Existing compatible artifacts are retained. A stale rerun
 must start from the plan step. Review mismatched, retired or incomplete
-artifacts separately before changing existing v2 content.
+artifacts separately before changing existing v3 content.
 
 After the build, dispatch the same selection with `mirror_only=true` to
-sync the legacy model v2 and main aliases and audit coverage without
+sync the legacy model v3 and main aliases and audit coverage without
 starting HF Jobs. Use the full bundle and blank variants for the final
 coverage check. Validate each published build on its matching runtime.
 
