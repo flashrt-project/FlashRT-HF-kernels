@@ -36,7 +36,7 @@ def matrix(local_builder):
         cfg = tomllib.loads((root / "build.toml").read_text())
         general = cfg["general"]
         require(general["hub"]["repo-id"] == "flashrt/" + pkg and general["version"] == VERSION,
-                f"Unexpected v3 destination for {pkg}")
+                f"Unexpected v4 destination for {pkg}")
         arch = "12.0" if pkg == "flashrt-fa2-sm120" else "12.0a"
         require(general["cuda"] == {"minver": "12.8"}, f"Unexpected CUDA bounds: {pkg}")
         manifest = json.loads((root / "sources.json").read_text())

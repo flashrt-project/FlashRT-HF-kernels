@@ -178,7 +178,7 @@ jobs:
             python3 scripts/prebuild_check.py --package "$pkg"
           done
           python -m pip install --quiet --upgrade "huggingface_hub>=1.16.0"
-      - name: Check local GPU reports and compare locked builder matrices with public v3 artifacts
+      - name: Check local GPU reports and compare locked builder matrices with public v4 artifacts
         id: plan
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -224,7 +224,7 @@ jobs:
           args=()
           for v in $VARIANTS; do args+=(--variant "$v"); done
           for pkg in $PACKAGES; do
-            python scripts/mirror_kernel_legacy_model.py --only-version v3 --namespace flashrt --package "$pkg" --repo-root .
+            python scripts/mirror_kernel_legacy_model.py --only-version v4 --namespace flashrt --package "$pkg" --repo-root .
             python scripts/promote_kernel_main_alias.py --namespace flashrt --package "$pkg" --repo-root .
             python scripts/audit_hub_variant_matrix.py "$pkg" "${args[@]}"
           done

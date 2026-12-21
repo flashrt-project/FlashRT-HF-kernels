@@ -1,4 +1,4 @@
-"""Exercise SM120 v3 components before billing. Run once per CUDA family."""
+"""Exercise SM120 v4 components before billing. Run once per CUDA family."""
 import argparse
 import hashlib
 import json
@@ -13,7 +13,8 @@ from resolve_kernel_builder_ref import resolve
 SOURCE = "c09c7dd5a8a39d22fa7b9fa8626343aa5c5f8a35"
 ROLES = ("core", "pi05", "groot_n17", "fa2")
 PACKAGES = tuple("flashrt-" + role.replace("_", "-") + "-sm120" for role in ROLES)
-VERSION = 3
+VERSION = 4
+EMBEDDINGS = ("embedding_lookup_bf16", "embedding_lookup_merge_bf16")
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -51,12 +52,13 @@ def checks(kn):
             + ["nvfp4_skinny_gemm", "nvfp4_skinny_gemm_bf16_act",
                "pi05_dec_skinny_gemm", "pi05_dec_skinny_gemm_bf16_act",
                "pi05_dec_skinny_wide_gemm", "pi05_dec_skinny_wide_gemm_bf16_act",
-               "nvfp4_gemm_bias_res_bf16out", "nvfp4_gemm_bias_gelu_fp4out", "nvfp4_gemm_geglu_fold_fp4out"])
+               "nvfp4_gemm_bias_res_bf16out", "nvfp4_gemm_bias_gelu_fp4out", "nvfp4_gemm_geglu_fold_fp4out"]
+            + list(EMBEDDINGS))
 
 
 def verify(report, cuda):
     kn = report.get("kn")
-    require(type(kn) is bool and report.get("checks") == checks(kn), "Incomplete GEMM checks")
+    require(type(kn) is bool and report.get("checks") == checks(kn), "Incomplete GPU checks")
     require(report.get("cuda") == cuda and report.get("sm") == 120
             and report.get("source") == SOURCE and report.get("version") == VERSION
             and report.get("inputs") == fingerprint(), f"Stale GPU preflight for {cuda}")
@@ -205,6 +207,44 @@ def fused(torch, core, pi, stream):
 
 
 
+def check_embedding_owners(parts):
+    for name in EMBEDDINGS:
+        owners = [role for role, part in parts.items() if hasattr(part, name)]
+        require(owners == ["core"] and callable(getattr(parts["core"], name)),
+                f"{name} must be exported only by core, found {owners}")
+
+
+def embeddings(torch, core, stream):
+    # The captured graph must read the new token IDs on every replay.
+    rows, width = 4, 2048
+    ids = torch.tensor([0, 2, 1, 3], device="cuda", dtype=torch.int64)
+    index = torch.tensor([-1, 1, 0, -1], device="cuda", dtype=torch.int32)
+    table = torch.randn(4, width, device="cuda", dtype=torch.bfloat16)
+    image = torch.randn(2, width, device="cuda", dtype=torch.bfloat16)
+    plain, merged = torch.empty_like(table), torch.empty_like(table)
+
+    def lookup():
+        core.embedding_lookup_bf16(ids.data_ptr(), table.data_ptr(), plain.data_ptr(),
+                                   rows, width, stream.cuda_stream)
+        core.embedding_lookup_merge_bf16(ids.data_ptr(), index.data_ptr(), table.data_ptr(),
+                                         image.data_ptr(), merged.data_ptr(), rows, width, 1.5,
+                                         stream.cuda_stream)
+
+    lookup()
+    graph = torch.cuda.CUDAGraph()
+    with torch.cuda.graph(graph, stream=stream):
+        lookup()
+    for _ in range(2):
+        ids.copy_(ids.roll(1))
+        graph.replay()
+        expected = table.index_select(0, ids)
+        torch.testing.assert_close(plain, expected, rtol=0, atol=0)
+        mixed = expected * 1.5
+        mixed[1:3].copy_(image.flip(0))
+        torch.testing.assert_close(merged, mixed, rtol=0, atol=0)
+    return list(EMBEDDINGS)
+
+
 def check_batch_api(native_root, parts, kn):
     # Use the pipeline's own requirements. An incomplete native build otherwise
     # silently takes the row path, making a provider comparison meaningless.
@@ -259,6 +299,7 @@ def run(root, native_root):
         artifacts[pkg] = digest(artifact)
     core = parts["core"]
     kn = bool(core.fp8_kn_available())
+    check_embedding_owners(parts)
     check_batch_api(native_root, parts, kn)
     torch.manual_seed(120)
     stream = torch.cuda.Stream()
@@ -266,6 +307,7 @@ def run(root, native_root):
         passed = gemms(torch, core, kn, stream) + skinny(torch, core, stream)
         passed += decoder(torch, parts["pi05"], stream)
         passed += fused(torch, core, parts["pi05"], stream)
+        passed += embeddings(torch, core, stream)
     report = dict(builder=builder, source=SOURCE, version=VERSION, inputs=fingerprint(), cuda=cuda,
                   torch=str(torch.__version__), sm=120, sha256=artifacts, kn=kn, checks=passed)
     verify(report, cuda)
