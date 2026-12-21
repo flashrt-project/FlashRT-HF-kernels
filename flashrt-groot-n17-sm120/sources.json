@@ -13,8 +13,6 @@
   "csrc/kernels/decoder_fused.cu": "76792d1ee4160b0c81f99a1c717d84ae939659b31c522a42ad425e0833f83e5c",
   "csrc/kernels/decoder_fused.cuh": "27f713114e3bb1ed7980430828aee4bd6c327612fad774d8ab2f422abd3b42c8",
   "csrc/kernels/elementwise.cuh": "83e160c8fa990788c9cd21ea2de455e12473a57af3bc2e848aa39f17cb85593f",
-  "csrc/kernels/embedding_lookup_bf16.cu": "05982fe179c2e45424507b39511e3bde4ba354ab7197aeb42d9b61883b940162",
-  "csrc/kernels/embedding_lookup_bf16.cuh": "c1a6cf7efd16617a2985ac0ddcffbcb198ca911f2958cb7b6cf6f0dcdf7d547c",
   "csrc/kernels/fp8_prefill_fp16.cu": "c5fc27f791c4eec072cc029f25571c12838147b236d1cc3ec8088ef4c5ae88bd",
   "csrc/kernels/fp8_prefill_fp16.cuh": "b2968b66e225da9c6d3f41e227680b8494fbdae8d48a42dcc5ef4283bd5ff006",
   "csrc/kernels/fusion.cuh": "7d160fd2f5ab9123c87d6d88f0404beda4c010944e3ceec9f6996b3440823a07",

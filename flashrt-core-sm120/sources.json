@@ -17,6 +17,8 @@
   "csrc/kernels/dit_bf16.cu": "dd6b7677dde3d12eae332eb3806e1e7064ad67ae18abc45f10e290ffefd94b55",
   "csrc/kernels/elementwise.cu": "09359232708b736fa7a89f847713ebe0579fe2dbc45713cf570294541fa160d8",
   "csrc/kernels/elementwise.cuh": "83e160c8fa990788c9cd21ea2de455e12473a57af3bc2e848aa39f17cb85593f",
+  "csrc/kernels/embedding_lookup_bf16.cu": "05982fe179c2e45424507b39511e3bde4ba354ab7197aeb42d9b61883b940162",
+  "csrc/kernels/embedding_lookup_bf16.cuh": "c1a6cf7efd16617a2985ac0ddcffbcb198ca911f2958cb7b6cf6f0dcdf7d547c",
   "csrc/kernels/fp8_numeric_conversion.cuh": "0d5cb1373505d5ee71dc69f085b603febf867e533f16baa7e3e7c4b62ba1a91c",
   "csrc/kernels/fusion.cuh": "7d160fd2f5ab9123c87d6d88f0404beda4c010944e3ceec9f6996b3440823a07",
   "csrc/kernels/gelu_mul.cuh": "652aab0eeed82989799a58d5fdd17b51b1213f8d61229e465aee59fd0cae427c",

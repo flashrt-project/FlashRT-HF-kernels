@@ -1,7 +1,7 @@
 [general]
 name = "flashrt-groot-n17-sm120"
 license = "Apache-2.0"
-version = 3
+version = 4
 backends = ["cuda"]
 
 [general.cuda]
@@ -26,7 +26,6 @@ src = [
   "csrc/kernels/attention_cublas.cuh",
   "csrc/kernels/decoder_fused.cuh",
   "csrc/kernels/elementwise.cuh",
-  "csrc/kernels/embedding_lookup_bf16.cuh",
   "csrc/kernels/fp8_prefill_fp16.cuh",
   "csrc/kernels/fusion.cuh",
   "csrc/kernels/gelu_mul.cuh",
@@ -85,7 +84,6 @@ cuda-flags = [
 ]
 src = [
   "csrc/kernels/decoder_fused.cu",
-  "csrc/kernels/embedding_lookup_bf16.cu",
   "csrc/kernels/rope_qwen3.cu",
   "csrc/quantize/ada_layer_norm_fp8.cu",
 ]

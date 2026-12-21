@@ -1,7 +1,7 @@
 [general]
 name = "flashrt-core-sm120"
 license = "Apache-2.0"
-version = 3
+version = 4
 backends = ["cuda"]
 
 [general.cuda]
@@ -27,6 +27,7 @@ src = [
   "csrc/kernels/common.cuh",
   "csrc/kernels/decoder_fused.cuh",
   "csrc/kernels/elementwise.cuh",
+  "csrc/kernels/embedding_lookup_bf16.cuh",
   "csrc/kernels/fp8_numeric_conversion.cuh",
   "csrc/kernels/fusion.cuh",
   "csrc/kernels/gelu_mul.cuh",
@@ -91,6 +92,7 @@ src = [
   "csrc/kernels/activation.cu",
   "csrc/kernels/dit_bf16.cu",
   "csrc/kernels/elementwise.cu",
+  "csrc/kernels/embedding_lookup_bf16.cu",
   "csrc/kernels/norm.cu",
   "csrc/kernels/quantize.cu",
   "csrc/quantize/nvfp4_sf_reshape_sm120.cu",

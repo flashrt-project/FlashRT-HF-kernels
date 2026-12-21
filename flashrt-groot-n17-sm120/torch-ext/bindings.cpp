@@ -29,7 +29,6 @@
 #include "gemm/fp4/nvfp4_skinny_attention_batched_sm120.cuh"
 #include "kernels/vla_preprocess.cuh"
 #include "kernels/fp8_prefill_fp16.cuh"
-#include "kernels/embedding_lookup_bf16.cuh"
 namespace py = pipeline_abi;
 template<> inline const char* pipeline_abi::capsule_name<FvkContext>() {return "flashrt.FvkContext";}
 template<> inline const char* pipeline_abi::capsule_name<GemmRunner>() {return "flashrt.GemmRunner";}
@@ -99,18 +98,6 @@ void bind_flash_rt_kernels(py::module& m) {
         py::arg("out_fp8"), py::arg("act_scale"),
         py::arg("seq_len"), py::arg("dim"),
         py::arg("eps") = 1e-6f, py::arg("stream") = 0);
-
-    m.def("embedding_lookup_bf16",
-        [](uintptr_t token_ids, uintptr_t embed, uintptr_t out,
-           int rows, int hidden, uintptr_t stream) {
-            flash_rt::kernels::embedding_lookup_bf16(
-                reinterpret_cast<const int64_t*>(token_ids),
-                reinterpret_cast<const __nv_bfloat16*>(embed),
-                reinterpret_cast<__nv_bfloat16*>(out),
-                rows, hidden, to_stream(stream));
-        },
-        py::arg("token_ids"), py::arg("embed"), py::arg("out"),
-        py::arg("rows"), py::arg("hidden"), py::arg("stream") = 0);
 
     m.def("nvfp4_skinny_layer_norm", [](uintptr_t x, uintptr_t scale, uintptr_t shift, uintptr_t out,
                                        uintptr_t out_sf, uintptr_t out_gs, uintptr_t out_bf16, int rows, int dim,
